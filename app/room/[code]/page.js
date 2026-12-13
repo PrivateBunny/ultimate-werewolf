@@ -50,6 +50,7 @@ export default function RoomPage() {
   const [info, setInfo] = useState(null);
   const [joinError, setJoinError] = useState('');
   const [toast, setToast] = useState('');
+  const [connErr, setConnErr] = useState(false);
   const [now, setNow] = useState(Date.now());
   const offset = useRef(0);
 
@@ -72,11 +73,15 @@ export default function RoomPage() {
       setInfo(await emit('roomInfo', { code }));
       setStatus('join');
     };
+    const onErr = () => setConnErr(true);
+    const onOk = () => setConnErr(false);
+    s.on('connect_error', onErr);
+    s.on('connect', onOk);
     s.on('state', onState);
     s.on('kicked', onKicked);
     s.on('connect', connectOrRejoin);
     if (s.connected) connectOrRejoin();
-    return () => { s.off('state', onState); s.off('kicked', onKicked); s.off('connect', connectOrRejoin); };
+    return () => { s.off('state', onState); s.off('kicked', onKicked); s.off('connect', connectOrRejoin); s.off('connect_error', onErr); s.off('connect', onOk); };
   }, [code]);
 
   const flash = useCallback((msg) => {
@@ -109,7 +114,12 @@ export default function RoomPage() {
   };
 
   let body;
-  if (status === 'connecting') body = <main className="wrap"><p className="muted">Connecting to the village…</p></main>;
+  if (status === 'connecting') body = (
+    <main className="wrap">
+      <p className="muted">Connecting to the village…</p>
+      {connErr && <p className="error">Can’t reach the game server. Check that it is running and that NEXT_PUBLIC_SOCKET_URL and CORS_ORIGIN are set correctly.</p>}
+    </main>
+  );
   else if (status === 'kicked') {
     body = (
       <main className="wrap narrow"><section className="card">

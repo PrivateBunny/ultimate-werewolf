@@ -1,11 +1,13 @@
-# Render Blueprint: push the project to GitHub, then Render > New > Blueprint.
+# Game server only (the website goes on Vercel). Render > New > Blueprint.
 services:
   - type: web
-    name: ultimate-werewolf
+    name: werewolf-game-server
     runtime: node
-    buildCommand: npm install && npm run build
-    startCommand: npm start
+    buildCommand: npm install
+    startCommand: npm run start:game
     healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: CORS_ORIGIN
+        sync: false   # e.g. https://your-site.vercel.app,https://*.vercel.app

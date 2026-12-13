@@ -1,41 +1,49 @@
-# Put the game online
+# Deploy: website on Vercel + game server elsewhere
 
-Goal: anyone with the link (for example https://werewolf.yourdomain.com or https://ultimate-werewolf.onrender.com) can open it, host a room and share the invite link.
+Vercel runs short-lived serverless functions, so it cannot hold the live WebSocket connections and in-memory rooms this game needs. The project is therefore split in two:
 
-The app is one Node process (pages + Socket.IO). It needs a host that keeps a Node process running and allows WebSockets. Vercel and Netlify do not work.
+- **Website** (Next.js pages) on Vercel.
+- **Game server** (`game-server.js`, Socket.IO) on a host that keeps a Node process running: Render, Railway, Fly.io or a VPS.
 
-## Option 1: Render (easiest, no server to manage)
+Players open the Vercel link; their browser connects to the game server. Invite links point at your Vercel domain.
 
-1. Create a GitHub repository and push this project (without `node_modules`; `.gitignore` is included).
-2. On https://render.com choose New > Web Service (or New > Blueprint to use `render.yaml`) and select the repository.
-3. Settings: Runtime Node, Build Command `npm install && npm run build`, Start Command `npm start`, Health Check Path `/healthz`, environment variable `NODE_VERSION=22`.
-4. Deploy. Render gives you a public https URL. Add your own domain under Settings > Custom Domains.
+## Step 1: deploy the game server (Render example)
 
-Railway works the same way (deploy from GitHub; build `npm run build`, start `npm start`). Fly.io can use the included `Dockerfile` (`fly launch`).
+1. Push this project to a GitHub repository (`.gitignore` is included).
+2. On https://render.com: New > Web Service, pick the repository.
+   - Build Command: `npm install`
+   - Start Command: `npm run start:game`
+   - Health Check Path: `/healthz`
+   - Environment: `NODE_VERSION=22`
+   (`render.yaml` contains the same settings: New > Blueprint.)
+3. Deploy and copy the service URL, for example `https://werewolf-game-server.onrender.com`.
 
-Free tiers can put the app to sleep when idle, and a restart wipes games in progress because rooms are kept in memory. Use an always-on paid plan for regular play.
+## Step 2: deploy the website on Vercel
 
-## Option 2: Your own VPS with a domain (Ubuntu)
+1. On https://vercel.com: Add New > Project, import the same repository (framework: Next.js, nothing else to change).
+2. Add an environment variable before deploying:
 
-1. Rent a small VPS and point a DNS A record (for example `werewolf.yourdomain.com`) to its IP address.
-2. On the server install Node 22 (or Docker), then upload and unzip the project.
-3. Start the app:
+       NEXT_PUBLIC_SOCKET_URL = https://werewolf-game-server.onrender.com
 
-       npm install --omit=dev
-       npm install -g pm2
-       pm2 start ecosystem.config.js && pm2 save && pm2 startup
+   Use the https URL from step 1, with no trailing slash.
+3. Deploy. Copy your site address, for example `https://ultimate-werewolf.vercel.app` (or add your own domain under Settings > Domains).
 
-   Or with Docker: `docker compose up -d --build`.
-4. Install Caddy (https://caddyserver.com/docs/install), put your domain in `Caddyfile`, copy it to `/etc/caddy/Caddyfile`, then `sudo systemctl reload caddy`. HTTPS is set up automatically.
-5. Open ports 80 and 443 in the firewall (`sudo ufw allow 80,443/tcp`).
+## Step 3: allow the website to talk to the game server
 
-## Checks after deploying
+In Render, add the environment variable `CORS_ORIGIN` to the game server and redeploy:
 
-- `https://your-domain/healthz` shows `{"status":"ok"}`.
-- Create a room, open the invite link in another browser or on a phone, and join.
-- If the page loads but joining never works, the proxy is blocking WebSockets: forward the `Upgrade` header (nginx) or use Caddy.
+    CORS_ORIGIN = https://ultimate-werewolf.vercel.app,https://*.vercel.app
 
-## Rules to keep
+List every address players use (custom domain included). `*` works as a wildcard, so `https://*.vercel.app` also covers Vercel preview deployments.
 
-- Run exactly one instance. Rooms are stored in memory, so several instances would split players across servers.
-- Serve the pages and the socket from the same domain (the default). Only set `CORS_ORIGIN` if you split them.
+## Checks
+
+- `https://<game-server>/healthz` shows `{"status":"ok"}`.
+- Open the Vercel site, create a room, open the invite link on a phone and join.
+- If a room page says "Can't reach the game server": `NEXT_PUBLIC_SOCKET_URL` is missing or wrong, or `CORS_ORIGIN` does not include the site address. `NEXT_PUBLIC_` variables are baked in at build time, so redeploy the site on Vercel after changing it.
+
+## Limits
+
+- Run exactly one game-server instance: rooms live in its memory. A restart or redeploy ends games in progress.
+- Free plans may sleep when idle; the first connection after a pause can take a while. Use an always-on plan for regular play.
+- Prefer a single host for everything? Run `npm run build && npm start` on any Node host (see README); that serves pages and game together.
