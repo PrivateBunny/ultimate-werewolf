@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ROLES, ROLE_ORDER } from '../../lib/roles';
-import { emit, saveSession, saveName, loadName, fmtTime } from '../../lib/socket';
+import { emit, saveSession, loadName, fmtTime } from '../../lib/socket';
 
 function Range({ label, value, min, max, step = 1, onChange, format = (v) => v }) {
   return (
@@ -39,7 +39,12 @@ export default function CreateRoom() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setName(loadName()), []);
+  // The display name is entered on the first page; send people back if it is missing.
+  useEffect(() => {
+    const saved = loadName();
+    if (!saved) router.replace('/');
+    else setName(saved);
+  }, [router]);
 
   const toggleRole = (id) => {
     if (ROLES[id].required) return;
@@ -52,7 +57,7 @@ export default function CreateRoom() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (!name.trim()) return setError('Enter your name first.');
+    if (!name.trim()) return router.replace('/');
     if (wolves + specials > maxPlayers) {
       return setError(`${maxPlayers} players are too few for ${wolves} wolves plus ${specials} special roles. Raise the player limit or remove a role.`);
     }
@@ -63,7 +68,6 @@ export default function CreateRoom() {
     });
     setBusy(false);
     if (!res.ok) return setError(res.error);
-    saveName(name.trim());
     saveSession({ code: res.code, roomId: res.roomId, playerId: res.playerId });
     router.push(`/room/${res.code}`);
   };
@@ -80,10 +84,7 @@ export default function CreateRoom() {
         <form onSubmit={submit}>
           <section className="card">
             <h2>Players</h2>
-            <label className="field">
-              <span>Your name</span>
-              <input className="input" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="Name shown to the village" />
-            </label>
+            <p className="muted">Hosting as <b>{name}</b>. <Link href="/" style={{ textDecoration: 'underline' }}>Change name</Link></p>
             <Range label="Maximum players" value={maxPlayers} min={4} max={20} onChange={setMaxPlayers} />
             <p className="muted small">With {maxPlayers} players the pack has {wolves} {wolves === 1 ? 'wolf' : 'wolves'}. At least 4 players are needed to start.</p>
           </section>
