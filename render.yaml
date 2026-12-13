@@ -1,0 +1,11 @@
+# Render Blueprint: push the project to GitHub, then Render > New > Blueprint.
+services:
+  - type: web
+    name: ultimate-werewolf
+    runtime: node
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

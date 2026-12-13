@@ -1,0 +1,49 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+
+// Mirrors the server's chat rules so the input state matches what will be accepted.
+export function chatChannel(state) {
+  const { phase, me } = state;
+  if (phase === 'LOBBY' || phase === 'ENDED') return { can: true, label: 'Village chat', hint: 'Say something to the village' };
+  if (!me.alive) return { can: true, label: 'Spirit chat', hint: 'Only the dead can hear you' };
+  if (phase === 'NIGHT') {
+    return me.role === 'werewolf'
+      ? { can: true, label: 'Pack chat', hint: 'Whisper to your pack' }
+      : { can: false, label: 'Village chat', hint: 'Everyone is asleep' };
+  }
+  if (phase === 'VOTING') return { can: false, label: 'Village chat', hint: 'Chat is closed while voting' };
+  return { can: true, label: 'Village chat', hint: 'Say something to the village' };
+}
+
+export default function Chat({ state, act }) {
+  const [text, setText] = useState('');
+  const box = useRef(null);
+  const ch = chatChannel(state);
+
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [state.chat.length]);
+
+  const send = (e) => {
+    e.preventDefault();
+    if (!text.trim() || !ch.can) return;
+    act('chat', { text });
+    setText('');
+  };
+
+  return (
+    <section className="card chat">
+      <h3>{ch.label}</h3>
+      <div className="msgs" ref={box} aria-live="polite">
+        {state.chat.length === 0 && <p className="muted small">No messages yet.</p>}
+        {state.chat.map((m) => (
+          <div key={m.id} className={`msg ${m.channel}`}>
+            <b>{m.channel === 'wolves' ? '🐺 ' : m.channel === 'dead' ? '💀 ' : ''}{m.name}</b>{m.text}
+          </div>
+        ))}
+      </div>
+      <form onSubmit={send}>
+        <input className="input" value={text} maxLength={200} disabled={!ch.can} placeholder={ch.hint} onChange={(e) => setText(e.target.value)} />
+        <button className="btn" disabled={!ch.can || !text.trim()} type="submit">Send</button>
+      </form>
+    </section>
+  );
+}
