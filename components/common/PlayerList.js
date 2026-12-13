@@ -1,5 +1,5 @@
 'use client';
-import { ROLES } from '../lib/roles';
+import { ROLES } from '@/shared/roles';
 
 export default function PlayerList({ state, act, canKick }) {
   const inGame = state.phase !== 'LOBBY';

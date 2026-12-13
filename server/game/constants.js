@@ -1,0 +1,9 @@
+// Tunable game constants.
+module.exports = {
+  MIN_PLAYERS: 4,
+  MAX_PLAYERS: 20,
+  DAY_MS: 8000, // "Daytime": morning announcement
+  RESULT_MS: 12000, // "Voting Result" screen
+  HUNTER_MS: 20000, // hunter's final shot window
+  AFTER_HUNTER_MS: 6000,
+};

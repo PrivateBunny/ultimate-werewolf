@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ROLES } from '../lib/roles';
-import { fmtTime } from '../lib/socket';
-import Chat from './Chat';
-import PlayerList from './PlayerList';
+import { ROLES } from '@/shared/roles';
+import { fmtTime } from '@/lib/format';
+import Chat from '@/components/common/Chat';
+import PlayerList from '@/components/common/PlayerList';
 
 export default function Lobby({ state, act, onLeave }) {
   const { me, settings: s, locked } = state;

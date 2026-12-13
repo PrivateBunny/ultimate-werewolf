@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 
-// Mirrors the server's chat rules so the input state matches what will be accepted.
 export function chatChannel(state) {
   const { phase, me } = state;
   if (phase === 'LOBBY' || phase === 'ENDED') return { can: true, label: 'Village chat', hint: 'Say something to the village' };
