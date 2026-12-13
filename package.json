@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "node server.js",
+    "dev": "node server/index.js",
     "build": "next build",
-    "start": "node server.js --prod",
-    "test:smoke": "node scripts/smoke-test.js",
-    "start:game": "node game-server.js"
+    "start": "node server/index.js --prod",
+    "start:game": "node server/game-server.js",
+    "test:smoke": "node scripts/smoke-test.js"
   },
   "dependencies": {
     "next": "^16.0.0",

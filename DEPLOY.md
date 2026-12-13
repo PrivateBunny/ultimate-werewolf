@@ -3,7 +3,7 @@
 Vercel runs short-lived serverless functions, so it cannot hold the live WebSocket connections and in-memory rooms this game needs. The project is therefore split in two:
 
 - **Website** (Next.js pages) on Vercel.
-- **Game server** (`game-server.js`, Socket.IO) on a host that keeps a Node process running: Render, Railway, Fly.io or a VPS.
+- **Game server** (`server/game-server.js`, Socket.IO) on a host that keeps a Node process running: Render, Railway, Fly.io or a VPS.
 
 Players open the Vercel link; their browser connects to the game server. Invite links point at your Vercel domain.
 

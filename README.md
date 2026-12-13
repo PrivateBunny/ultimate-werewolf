@@ -39,11 +39,38 @@ Run `npm run test:smoke` (with the server running) to play a scripted game end t
 - **Anonymous vote**: the Voting Result lists voters as `Player 1`, `Player 2`… in the order the first ballots were cast, so names are hidden. Switch it off to show real names.
 - Players can reconnect after a refresh (session kept in localStorage).
 
-## Layout
+## Project structure
 
-    server.js          Single-host mode: Next.js + Socket.IO in one process
-    game-server.js     Game server only (use with the website on Vercel)
-    lib/game.js        rooms, phases, roles, socket events (all game rules)
-    lib/roles.js       role metadata shared by server and UI
-    app/               home, create-room and room pages
-    components/        Lobby, Game, Chat, PlayerList
+    app/                     Routes only. Every page.js is one line that points to a screen
+      page.js                  /               -> screens/NameScreen
+      play/page.js             /play           -> screens/PlayScreen
+      create/page.js           /create         -> screens/CreateRoomScreen
+      room/[code]/page.js      /room/CODE      -> screens/RoomScreen
+      layout.js, globals.css
+    screens/                 One file per page, named after the screen (edit page logic here)
+      NameScreen.js            enter display name (first page)
+      PlayScreen.js            create room or enter room code
+      CreateRoomScreen.js      host settings form
+      RoomScreen.js            connects to the room, shows Lobby / Game / JoinCard
+    components/
+      common/                  Chat, PlayerList, Targets, Range, Switch
+      lobby/Lobby.js           waiting room (code, invite link, lock, start)
+      game/                    Game (layout) + NightPanel, VotingPanel, ResultPanel,
+                               HunterBox, EventList, phases
+      room/JoinCard.js         join form for invite links
+    lib/                     Browser helpers: socket.js, session.js (name + saved room), format.js
+    shared/roles.js          Role definitions used by both server and UI
+    server/
+      index.js                 single-host mode: Next.js + Socket.IO in one process
+      game-server.js           game server only (use with the website on Vercel)
+      game/
+        constants.js           timers and player limits
+        settings.js            validates create-room settings
+        store.js               in-memory rooms and shared helpers
+        view.js                what each player is allowed to see
+        flow.js                phases, night resolution, deaths, voting, win check
+        actions.js             player abilities, votes, hunter shot, chat
+        sockets.js             Socket.IO events and the phase timer loop
+    scripts/smoke-test.js    plays a scripted game end to end
+
+Where to change things: a rule or timer -> `server/game/`; a page layout -> `screens/`; a piece of UI shared between screens -> `components/`; a role's text -> `shared/roles.js`.
