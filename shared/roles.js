@@ -9,7 +9,7 @@ const ROLES = {
   doctor: { id: 'doctor', name: 'Doctor', team: 'village', emoji: '🩺', required: false,
     desc: 'Each night, protect one player from the wolves. Never the same player two nights in a row.' },
   witch: { id: 'witch', name: 'Witch', team: 'village', emoji: '🧪', required: false,
-    desc: 'Once per game, heal the wolves’ victim. Once per game, poison any player.' },
+    desc: 'Once per game, revive the wolves victim or poison any player.' },
   hunter: { id: 'hunter', name: 'Hunter', team: 'village', emoji: '🏹', required: false,
     desc: 'When you die, you take one player down with you.' },
 };
