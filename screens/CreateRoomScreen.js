@@ -68,7 +68,7 @@ export default function CreateRoomScreen() {
           <section className="card">
             <h2>Players</h2>
             <p className="muted">Hosting as <b>{name}</b>. <Link href="/" style={{ textDecoration: 'underline' }}>Change name</Link></p>
-            <Range label="Maximum players" value={maxPlayers} min={4} max={20} onChange={setMaxPlayers} />
+            <Range label="Maximum players" value={maxPlayers} min={4} max={10} onChange={setMaxPlayers} />
             <p className="muted small">With {maxPlayers} players the pack has {wolves} {wolves === 1 ? 'wolf' : 'wolves'}. At least 4 players are needed to start.</p>
           </section>
 
@@ -92,9 +92,9 @@ export default function CreateRoomScreen() {
 
           <section className="card">
             <h2>Timers and voting</h2>
-            <Range label="Discussion time" value={discussionTime} min={15} max={600} step={15} onChange={setDiscussionTime} format={fmtTime} />
-            <Range label="Voting time" value={votingTime} min={10} max={180} step={5} onChange={setVotingTime} format={fmtTime} />
-            <Range label="Night time" value={nightTime} min={15} max={120} step={5} onChange={setNightTime} format={fmtTime} />
+            <Range label="Discussion time" value={discussionTime} min={15} max={120} step={15} onChange={setDiscussionTime} format={fmtTime} />
+            <Range label="Voting time" value={votingTime} min={10} max={120} step={5} onChange={setVotingTime} format={fmtTime} />
+            <Range label="Night time" value={nightTime} min={15} max={60} step={5} onChange={setNightTime} format={fmtTime} />
             <Switch title="Anonymous vote" hint="The voting result lists voters as Player 1, Player 2… instead of their names." checked={anonymousVote} onChange={setAnonymousVote} />
             <Switch title="Reveal roles on death" hint="Show a player’s role when they are killed or banished." checked={revealRoles} onChange={setRevealRoles} />
           </section>

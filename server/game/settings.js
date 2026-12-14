@@ -9,9 +9,9 @@ function sanitizeSettings(raw = {}) {
   return {
     maxPlayers: clamp(raw.maxPlayers, MIN_PLAYERS, MAX_PLAYERS, 10),
     roles: ROLE_ORDER.filter((r) => picked.has(r)),
-    discussionTime: clamp(raw.discussionTime, 15, 900, 120),
-    votingTime: clamp(raw.votingTime, 10, 300, 45),
-    nightTime: clamp(raw.nightTime, 15, 180, 45),
+    discussionTime: clamp(raw.discussionTime, 15, 120, 120),
+    votingTime: clamp(raw.votingTime, 10, 120, 45),
+    nightTime: clamp(raw.nightTime, 15, 60, 45),
     anonymousVote: !!raw.anonymousVote,
     revealRoles: raw.revealRoles !== false,
   };
