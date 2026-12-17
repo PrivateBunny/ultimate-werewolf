@@ -33,9 +33,13 @@ export default function Game({ state, now, act, onLeave }) {
     panel = me.isGM ? (
       <>
         <h3>The village sleeps</h3>
-        <p className="announce">
-          {state.night && state.night.step ? <>Calling the <b>{ROLES[state.night.step].emoji} {ROLES[state.night.step].name}</b>…</> : 'Dawn is near…'}
-        </p>
+        {state.night && state.night.ending ? (
+          <p className="announce">All roles have acted. Read the moderator log below: daytime begins in <b>{secs}s</b>, or press “Go to daytime now”.</p>
+        ) : (
+          <p className="announce">
+            {state.night && state.night.step ? <>Calling the <b>{ROLES[state.night.step].emoji} {ROLES[state.night.step].name}</b>…</> : 'Dawn is near…'}
+          </p>
+        )}
       </>
     ) : <NightPanel state={state} act={act} />;
   }

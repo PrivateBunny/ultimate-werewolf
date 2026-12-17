@@ -23,6 +23,8 @@ const V = (room, i) => room.players.filter((p) => p.role === 'villager')[i];
 const act = (room, name, who, payload = {}) => actions[name](room, who, payload);
 const throws = (fn, re) => assert.throws(fn, (e) => re.test(e.message));
 const step = (room) => room.night && room.night.step;
+// After the last role acts the night waits (NIGHT_END_MS) before daybreak; this skips that wait.
+const dawn = (room) => { if (room.night && room.night.ending) advance(room); };
 
 // Plays out a night: `plan` maps role -> [action, payload]. Roles not in the plan do nothing (timeout via endStep).
 function night(room, plan = {}) {
@@ -54,8 +56,34 @@ const t = (name, fn) => { fn(); n++; console.log('ok  -', name); };
 t('night calls roles in the sheet order (Priest, Bodyguard, Werewolves, Witch, Seer, Spellcaster, Old Hag)', () => {
   const room = setup(['priest', 'bodyguard', 'werewolf', 'witch', 'seer', 'spellcaster', 'oldhag', 'villager']);
   const seen = [];
-  while (room.phase === 'NIGHT') { seen.push(step(room)); advance(room); }
+  while (step(room)) { seen.push(step(room)); advance(room); }
   assert.deepStrictEqual(seen, ['priest', 'bodyguard', 'werewolf', 'witch', 'seer', 'spellcaster', 'oldhag']);
+});
+
+t('after the last role acts, the night waits before daybreak so the moderator can read the log', () => {
+  const { NIGHT_END_MS } = require('../server/game/constants');
+  const room = setup(['werewolf', 'seer', 'villager', 'villager', 'villager']);
+  const victim = V(room, 0);
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: victim.num });
+  act(room, 'seerCheck', P(room, 'seer'), { target: V(room, 1).num }); // the last role to act
+  assert.strictEqual(room.phase, 'NIGHT', 'still night right after the last action');
+  assert.ok(room.night.ending && room.night.step === null);
+  assert.ok(victim.alive, 'nobody dies until daybreak');
+  assert.ok(room.endsAt - Date.now() > NIGHT_END_MS - 1500 && room.endsAt - Date.now() <= NIGHT_END_MS, 'a ' + NIGHT_END_MS / 1000 + 's pause is running');
+  throws(() => act(room, 'seerCheck', P(room, 'seer'), { target: 2 }), /not your turn/);
+  assert.match(room.gmNotes.map((x) => x.text).join('\n'), /All roles have acted/);
+  act(room, 'gmSkip', room.players.find((p) => p.id === room.gmId)); // the moderator can skip the wait
+  assert.strictEqual(room.phase, 'DAY');
+  assert.ok(!victim.alive, 'the victim dies at daybreak');
+});
+
+t('the pause also runs when the last role times out, and ends by itself on the timer', () => {
+  const room = setup(['werewolf', 'seer', 'villager', 'villager', 'villager']);
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: 0 });
+  advance(room); // the Seer runs out of time
+  assert.ok(room.night.ending && room.phase === 'NIGHT');
+  advance(room); // timer reaches the end of the pause
+  assert.strictEqual(room.phase, 'DAY');
 });
 
 t('a role can only act while it is being called', () => {
@@ -164,6 +192,7 @@ t('Spellcaster silences (still votes); Old Hag removes a player from chat, votin
   act(room, 'seerCheck', seer, { target: v.num });
   act(room, 'spellcasterMute', sc, { target: v.num });
   act(room, 'oldHagPox', hag, { target: seer.num });
+  dawn(room);
   assert.strictEqual(room.phase, 'DAY');
   throws(() => act(room, 'chat', v, { text: 'hi' }), /silenced/);
   throws(() => act(room, 'chat', seer, { text: 'hi' }), /away/);
@@ -205,6 +234,7 @@ t('Hunter: shoots one player or spares everyone; Old Hag victim is safe from the
   act(room, 'wolfVote', P(room, 'werewolf'), { target: h.num });
   act(room, 'seerCheck', P(room, 'seer'), { target: v.num });
   act(room, 'oldHagPox', hag, { target: v.num });
+  dawn(room);
   assert.ok(!h.alive && room.pending && room.pending.playerId === h.id);
   throws(() => act(room, 'hunterShoot', h, { target: v.num }), /safe from your shot/);
   act(room, 'hunterShoot', h, { target: hag.num });

@@ -16,7 +16,7 @@ export default function GmPanel({ state, act }) {
       <section className="card gm">
         <div className="row between">
           <h3>🎙️ Moderator controls</h3>
-          {canSkip && <button className="btn small" onClick={() => act('gmSkip')}>{state.pending ? 'Skip the hunter’s shot' : SKIP_LABEL[phase]}</button>}
+          {canSkip && <button className="btn small" onClick={() => act('gmSkip')}>{state.pending ? 'Skip the hunter’s shot' : n && n.ending ? 'Go to daytime now' : SKIP_LABEL[phase]}</button>}
         </div>
         <p className="muted small">You see every role. Roles are called automatically in order; players act when called. Use the narrator chat to speak to everyone.</p>
 

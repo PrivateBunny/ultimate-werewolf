@@ -128,11 +128,16 @@ async function playGame(n) {
     });
   }
   let sawNightCall = false;
+  let sawPause = 0;
   gm.onState = guard(async (st) => {
     checkVisibility(gm, st);
     lastChange = Date.now();
     if (st.round > rounds) rounds = st.round;
     if (st.phase === 'NIGHT' && st.night && st.night.step) sawNightCall = true;
+    if (st.phase === 'NIGHT' && st.night && st.night.ending) { // every role has acted: the pause before daytime
+      if (!sawPause) { sawPause = st.endsAt - st.serverNow; }
+      await sleep(60); await gm.emit('gmSkip'); // skip it, to keep the test fast
+    }
     if (['DAY', 'DISCUSSION', 'RESULT'].includes(st.phase) && !st.pending) { await sleep(60); await gm.emit('gmSkip'); }
   });
 
@@ -155,6 +160,7 @@ async function playGame(n) {
   if (errors.length) throw new Error(errors[0]);
   const st = gm.state;
   ok(sawNightCall, 'moderator called roles during the night');
+  ok(sawPause > 8000 && sawPause <= 10000, `night waited ~${Math.round(sawPause / 1000)}s before daytime so the moderator can read the log (skippable)`);
   ok(st.winner === 'village' || st.winner === 'wolves', `game ended in round ${st.round}: ${st.winner} wins${st.tannerWon ? ' (+Tanner)' : ''}`);
   ok(st.players.every((p) => p.role), 'roles revealed at the end');
   ok(st.gmNotes.length > 5, 'moderator log recorded ' + st.gmNotes.length + ' events');

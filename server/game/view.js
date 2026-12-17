@@ -40,7 +40,7 @@ function gmNightView(room) {
   const n = room.night;
   if (!n) return null;
   return {
-    gm: true, step: n.step,
+    gm: true, step: n.step, ending: !!n.ending,
     order: n.order.map((id, i) => {
       const who = playing(room).filter((p) => p.role === id);
       let status = 'pending';

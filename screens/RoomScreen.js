@@ -28,7 +28,7 @@ export default function RoomScreen() {
 
   useEffect(() => {
     const s = getSocket();
-    const onState = (st) => { offset.current = st.serverNow - Date.now(); setState(st); setStatus('playing'); };
+    const onState = (st) => { offset.current = st.serverNow - Date.now(); setNow(st.serverNow); setState(st); setStatus('playing'); }; // sync the clock immediately so timers never show one second too many
     const onKicked = () => { clearSession(); setState(null); setStatus('kicked'); };
     const connectOrRejoin = async () => {
       const sess = loadSession();

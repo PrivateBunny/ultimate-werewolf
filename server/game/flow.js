@@ -1,7 +1,7 @@
 // Game flow: phases, the moderator-called night, deaths, voting and win conditions.
 const { ROLES, CALL_ORDER } = require('../../shared/roles');
 const { buildDeck } = require('../../shared/deck');
-const { MIN_PLAYERS, DAY_MS, RESULT_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
+const { MIN_PLAYERS, DAY_MS, RESULT_MS, NIGHT_END_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
 const {
   codes, fail, now, shuffle, byId, byNum, playing, alivePlayers, log, gmLog, setPhase, freshRoleState,
 } = require('./store');
@@ -69,7 +69,7 @@ function nextStep(room) {
   const n = room.night;
   for (;;) {
     n.idx++;
-    if (n.idx >= n.order.length) return resolveNight(room);
+    if (n.idx >= n.order.length) return beginDawn(room);
     const step = n.order[n.idx];
     if (!stepActive(room, step)) continue;
     if (step === 'werewolf' && n.wolvesBlocked) {
@@ -83,6 +83,17 @@ function nextStep(room) {
     gmLog(room, `${ROLES[step].emoji} Calling the ${roleName(step)} (${names(holders(room, step))}).`);
     return undefined;
   }
+}
+
+// Every role has acted. Wait NIGHT_END_MS (or until the moderator skips) before daybreak, so the
+// moderator has time to read the night log.
+function beginDawn(room) {
+  const n = room.night;
+  n.step = null;
+  n.ending = true;
+  room.phaseStart = now();
+  room.endsAt = now() + NIGHT_END_MS;
+  gmLog(room, 'All roles have acted. Daytime begins shortly.');
 }
 
 // Called when a role has used (or passed) its ability.
@@ -281,7 +292,7 @@ function hunterTimeout(room) {
 function advance(room) {
   if (room.pendingWinner) return endGame(room, room.pendingWinner);
   switch (room.phase) {
-    case 'NIGHT': return endStep(room);
+    case 'NIGHT': return room.night && room.night.ending ? resolveNight(room) : endStep(room);
     case 'DAY': return enterDiscussion(room);
     case 'DISCUSSION': return enterVoting(room);
     case 'VOTING': return resolveVoting(room);
