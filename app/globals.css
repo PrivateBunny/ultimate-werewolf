@@ -235,3 +235,6 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .splash, .splash-inner { animation-duration: 1.6s; animation-name: splash-fade; }
   @keyframes splash-fade { 0% { opacity: 0; } 25%, 75% { opacity: 1; } 100% { opacity: 0; } }
 }
+
+/* Save / Cancel bar stays visible while scrolling the long settings form */
+.savebar { position: sticky; bottom: 12px; z-index: 5; box-shadow: 0 -6px 24px rgba(0, 0, 0, .28); }

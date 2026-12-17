@@ -5,12 +5,30 @@ import { fmtTime } from '@/lib/format';
 import Chat from '@/components/common/Chat';
 import PlayerList from '@/components/common/PlayerList';
 import BalanceMeter from '@/components/common/BalanceMeter';
+import SettingsForm, { settingsError } from '@/components/common/SettingsForm';
 
 export default function Lobby({ state, act, onLeave }) {
   const { me, settings: s, locked } = state;
   const [origin, setOrigin] = useState('');
   const [copied, setCopied] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
+
+  // Moderator-only settings editor: edit a draft, then Save sends it to everyone in the room.
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  useEffect(() => { if (!me.isGM) setEditing(false); }, [me.isGM]); // role handed over while editing
+  const openEditor = () => { setDraft(s); setSaveError(''); setEditing(true); };
+  const saveSettings = async () => {
+    const problem = settingsError(draft);
+    if (problem) return setSaveError(problem);
+    setSaving(true);
+    const r = await act('updateSettings', { settings: draft });
+    setSaving(false);
+    if (r && r.ok) setEditing(false);
+    else setSaveError((r && r.error) || 'Could not save the settings.');
+  };
 
   const link = `${origin}/room/${state.code}`;
   const copy = async (what, value) => {
@@ -50,8 +68,30 @@ export default function Lobby({ state, act, onLeave }) {
             </p>
           </section>
 
+          {editing && draft ? (
+            <>
+              <section className="card">
+                <div className="row between">
+                  <h3 style={{ margin: 0 }}>Edit game settings</h3>
+                  <span className="muted small">{count} {count === 1 ? 'player has' : 'players have'} joined</span>
+                </div>
+                <p className="muted small" style={{ margin: '8px 0 0' }}>Changes apply to everyone in the room as soon as you save.</p>
+              </section>
+              <SettingsForm value={draft} onChange={(v) => { setDraft(v); setSaveError(''); }} minPlayers={Math.max(4, count)} />
+              <section className="card savebar">
+                <div className="row">
+                  <button className="btn big" disabled={saving} onClick={saveSettings}>{saving ? 'Saving…' : 'Save settings'}</button>
+                  <button className="btn ghost big" disabled={saving} onClick={() => setEditing(false)}>Cancel</button>
+                </div>
+                {saveError && <div className="error">{saveError}</div>}
+              </section>
+            </>
+          ) : (
           <section className="card">
-            <h3>Game settings</h3>
+            <div className="row between" style={{ marginBottom: 12 }}>
+              <h3 style={{ margin: 0 }}>Game settings</h3>
+              {me.isGM && <button className="btn small" onClick={openEditor}>Edit settings</button>}
+            </div>
             <div className="row" style={{ marginBottom: 12 }}>
               {s.roles.map((r) => <span key={r} className="chip">{ROLES[r].emoji} {ROLES[r].name}</span>)}
             </div>
@@ -67,6 +107,7 @@ export default function Lobby({ state, act, onLeave }) {
               <BalanceMeter roles={s.roles} players={Math.max(count, 4)} />
             </div>
           </section>
+          )}
 
           <section className="card">
             {me.isGM ? (

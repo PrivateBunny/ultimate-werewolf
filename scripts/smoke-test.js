@@ -73,8 +73,8 @@ async function playGame(n) {
   const gm = client('Moderator');
   gm.isGM = true;
   const ps = Array.from({ length: 10 }, (_, i) => client('P' + (i + 1)));
-  const created = await gm.emit('createRoom', { name: 'Moderator', settings: {
-    maxPlayers: 10, roles, discussionTime: 15, votingTime: 10, nightTime: 15, anonymousVote: true } });
+  const settings = { maxPlayers: 10, roles, discussionTime: 15, votingTime: 10, nightTime: 15, anonymousVote: true };
+  const created = await gm.emit('createRoom', { name: 'Moderator', settings });
   ok(created.ok && created.code, 'room created ' + created.code);
   await gm.emit('setLock', { locked: true });
   let r = await ps[0].emit('joinRoom', { code: created.code, name: 'P1' });
@@ -87,6 +87,21 @@ async function playGame(n) {
   ok(!r.ok, 'room is full at 10 players plus the moderator');
   eleventh.s.close();
   await sleep(200);
+  // --- the moderator can change settings in the lobby; nobody else can
+  const changed = { ...settings, discussionTime: 30, nightTime: 20, anonymousVote: false, revealRoles: false };
+  r = await ps[0].emit('updateSettings', { settings: changed });
+  ok(!r.ok, 'players cannot change settings (' + r.error + ')');
+  r = await gm.emit('updateSettings', { settings: { ...settings, maxPlayers: 5 } });
+  ok(!r.ok, 'limit cannot drop below the 10 joined players');
+  r = await gm.emit('updateSettings', { settings: { ...settings, roles: ROLE_ORDER } });
+  ok(!r.ok, 'too many roles for the limit is rejected');
+  r = await gm.emit('updateSettings', { settings: changed });
+  ok(r.ok, 'moderator saved new settings');
+  await sleep(250);
+  ok(ps[0].state.settings.discussionTime === 30 && ps[0].state.settings.anonymousVote === false && ps[0].state.settings.nightTime === 20, 'every player sees the new settings');
+  r = await gm.emit('updateSettings', { settings });
+  ok(r.ok && gm.state.settings.anonymousVote === true, 'moderator restored the settings for the game');
+
   r = await ps[0].emit('startGame');
   ok(!r.ok, 'only the moderator can start');
 
@@ -123,6 +138,8 @@ async function playGame(n) {
 
   r = await gm.emit('startGame');
   ok(r.ok, 'moderator started the game');
+  r = await gm.emit('updateSettings', { settings: changed });
+  ok(!r.ok, 'settings are locked after the game starts (' + r.error + ')');
   const late = client('Late');
   r = await late.emit('joinRoom', { code: created.code, name: 'Late' });
   ok(!r.ok, 'code expired after start');
