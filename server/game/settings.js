@@ -5,7 +5,7 @@ const { clamp } = require('./store');
 
 function sanitizeSettings(raw = {}) {
   const picked = new Set(Array.isArray(raw.roles) ? raw.roles.filter((r) => ROLES[r]) : []);
-  ['villager', 'werewolf', 'seer'].forEach((r) => picked.add(r)); // always required
+  ['villager', 'werewolf'].forEach((r) => picked.add(r)); // always required
   return {
     maxPlayers: clamp(raw.maxPlayers, MIN_PLAYERS, MAX_PLAYERS, 10),
     roles: ROLE_ORDER.filter((r) => picked.has(r)),

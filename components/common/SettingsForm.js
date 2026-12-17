@@ -40,7 +40,7 @@ export default function SettingsForm({ value, onChange, minPlayers = 4, intro })
 
       <section className="card">
         <h2>Roles</h2>
-        <p className="muted small">Villager, Werewolf and Seer are always in play. Each other role appears once per game. The number on each role is its impact on the village.</p>
+        <p className="muted small">Villager and Werewolf are always in play. Each other role appears once per game. The number on each role is its impact on the village.</p>
         <RolePicker roles={value.roles} onToggle={toggleRole} />
         <div style={{ marginTop: 16 }}><BalanceMeter roles={value.roles} players={value.maxPlayers} /></div>
       </section>

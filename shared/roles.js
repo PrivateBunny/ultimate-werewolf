@@ -5,7 +5,7 @@
 const ROLES = {
   villager: { id: 'villager', name: "Villager", team: 'village', emoji: '🧑‍🌾', points: 1, required: true,
     desc: "No abilities" },
-  seer: { id: 'seer', name: "Seer", team: 'village', emoji: '🔮', points: 7, required: true,
+  seer: { id: 'seer', name: "Seer", team: 'village', emoji: '🔮', points: 7, required: false,
     desc: "For each night, checks one player to learn if they are on the wolf team or not." },
   bodyguard: { id: 'bodyguard', name: "Bodyguard", team: 'village', emoji: '🛡️', points: 3, required: false,
     desc: "For each night, the Bodyguard chooses a different player to protect (but not same player twice a row), That player cannot be killed that night. The Bodyguard may not choose himself." },
