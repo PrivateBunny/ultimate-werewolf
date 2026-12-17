@@ -44,7 +44,7 @@ export default function Game({ state, now, act, onLeave, onBackHome }) {
     ) : <NightPanel state={state} act={act} />;
   }
   else if (phase === 'DAY') {
-    panel = (<><h3>The village wakes</h3><EventList state={state} /><p className="muted">Discussion starts shortly.</p></>);
+    panel = (<><h3>The village wakes</h3><EventList state={state} /><p className="muted">{state.settings.discussionTime ? 'Discussion starts shortly.' : 'Voting starts shortly.'}</p></>);
   } else if (phase === 'DISCUSSION') {
     panel = (
       <>

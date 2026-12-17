@@ -47,7 +47,7 @@ export default function SettingsForm({ value, onChange, minPlayers = 4, intro })
 
       <section className="card">
         <h2>Timers and voting</h2>
-        <Range label="Discussion time" value={value.discussionTime} min={15} max={120} step={15} onChange={(v) => set({ discussionTime: v })} format={fmtTime} />
+        <Range label="Discussion time" value={value.discussionTime} min={0} max={120} step={15} onChange={(v) => set({ discussionTime: v })} format={(v) => (v === 0 ? 'Off (skipped)' : fmtTime(v))} />
         <Range label="Voting time" value={value.votingTime} min={10} max={120} step={5} onChange={(v) => set({ votingTime: v })} format={fmtTime} />
         <Range label="Night time per role call" value={value.nightTime} min={15} max={60} step={5} onChange={(v) => set({ nightTime: v })} format={fmtTime} />
         <p className="muted small">At night the Game Moderator calls each role in turn, and each gets this long to act.</p>

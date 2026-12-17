@@ -105,7 +105,7 @@ export default function Lobby({ state, act, onLeave }) {
             </div>
             <div className="row">
               <span className="chip">Up to {s.maxPlayers} players</span>
-              <span className="chip">Discussion {fmtTime(s.discussionTime)}</span>
+              <span className="chip">{s.discussionTime ? `Discussion ${fmtTime(s.discussionTime)}` : 'No discussion'}</span>
               <span className="chip">Voting {fmtTime(s.votingTime)}</span>
               <span className="chip">Night {fmtTime(s.nightTime)} per role</span>
               <span className="chip">{s.anonymousVote ? 'Anonymous vote' : 'Open vote'}</span>

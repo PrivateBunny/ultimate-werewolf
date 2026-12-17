@@ -248,6 +248,10 @@ function endGame(room, winner) {
 
 /* ---------- day ---------- */
 function enterDiscussion(room) {
+  if (!room.settings.discussionTime) { // discussion turned off in the settings: go straight to the vote
+    log(room, 'Discussion is turned off. Straight to the vote.', 'sys');
+    return enterVoting(room);
+  }
   setPhase(room, 'DISCUSSION', room.settings.discussionTime * 1000);
   log(room, 'Discussion begins. Who is lying?', 'sys');
 }
