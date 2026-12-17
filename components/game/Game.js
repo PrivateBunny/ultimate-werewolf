@@ -77,7 +77,7 @@ export default function Game({ state, now, act, onLeave, onBackHome }) {
 
   return (
     <main className="wrap">
-      <PhaseSplash phase={phase} round={state.round} />
+      <PhaseSplash phase={phase} round={state.round} quiet={phase === 'RESULT' && !!(state.result && state.result.skipped)} />
       <div className="topbar">
         <span className="brand">Ultimate Werewolf</span>
         <div className="row">

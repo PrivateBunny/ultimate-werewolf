@@ -258,4 +258,79 @@ t('Villagers win when the last werewolf is banished', () => {
   assert.strictEqual(room.winner, 'village');
 });
 
+function voteRoom(n) { // werewolf + n villagers, at the voting stage
+  const room = setup(['werewolf', ...Array(n).fill('villager')]);
+  night(room);
+  while (room.phase !== 'VOTING') advance(room);
+  return room;
+}
+const voters6 = (room, target) => room.players.filter((p) => p.id !== room.gmId && p.id !== target.id);
+
+t('No Vote counts as one vote: it blocks a banishment when it ties the most-voted player', () => {
+  const room = voteRoom(5); // 6 players
+  const target = V(room, 0);
+  const o = voters6(room, target);
+  act(room, 'castVote', o[0], { target: target.num });
+  act(room, 'castVote', o[1], { target: target.num });
+  act(room, 'castVote', o[2], { target: target.num }); // 3 votes
+  act(room, 'castVote', o[3], { target: 0 });
+  act(room, 'castVote', o[4], { target: 0 });
+  act(room, 'castVote', target, { target: 0 });         // 3 No Votes: tied with the most-voted player
+  assert.strictEqual(room.result.eliminatedNum, null);
+  assert.strictEqual(room.result.blocked, true);
+  assert.ok(target.alive);
+  assert.deepStrictEqual(room.result.tally.map((t) => [t.name, t.count]).sort(), [['No Vote', 3], [target.name, 3]].sort());
+});
+
+t('No Vote loses to a bigger vote: the most-voted player is still banished', () => {
+  const room2 = voteRoom(5);
+  const t2 = V(room2, 0); const p2 = voters6(room2, t2);
+  act(room2, 'castVote', p2[0], { target: t2.num });
+  act(room2, 'castVote', p2[1], { target: t2.num });
+  act(room2, 'castVote', p2[2], { target: t2.num });
+  act(room2, 'castVote', p2[3], { target: 0 });
+  act(room2, 'castVote', p2[4], { target: p2[3].num }); // 1 No Vote, 1 stray vote
+  advance(room2); // the timer runs out; the target never voted: that is a No Vote too (2 in all)
+  assert.strictEqual(room2.result.eliminatedNum, t2.num);
+  assert.ok(!t2.alive);
+});
+
+t('Players who never vote count as No Vote', () => {
+  const room = voteRoom(5);
+  const target = V(room, 0);
+  const o = voters6(room, target);
+  act(room, 'castVote', o[0], { target: target.num });
+  act(room, 'castVote', o[1], { target: target.num }); // 2 votes, the other 4 never vote
+  advance(room);
+  assert.strictEqual(room.result.noVote, 4);
+  assert.strictEqual(room.result.eliminatedNum, null);
+});
+
+t('Skip vote: more than half of the MAX players (not just those alive) skips the whole vote for 3 seconds, then night', () => {
+  const room = voteRoom(8); // 9 players, room maximum is 10, so 6 skips are needed
+  const all = room.players.filter((p) => p.id !== room.gmId);
+  all.slice(0, 5).forEach((p) => act(room, 'skipVote', p));
+  assert.strictEqual(room.phase, 'VOTING', '5 of 10 is not more than half');
+  assert.strictEqual(room.votes[all[0].id], -1);
+  act(room, 'skipVote', all[5]);
+  assert.strictEqual(room.phase, 'RESULT');
+  assert.strictEqual(room.result.skipped, true);
+  assert.strictEqual(room.endsAt - room.phaseStart, 3000);
+  assert.ok(all.every((p) => p.alive), 'nobody was banished');
+  advance(room);
+  assert.strictEqual(room.phase, 'NIGHT');
+});
+
+t('Skip vote can be taken back, and counts as No Vote when the vote is not skipped', () => {
+  const room = voteRoom(8);
+  const all = room.players.filter((p) => p.id !== room.gmId);
+  all.slice(0, 5).forEach((p) => act(room, 'skipVote', p));
+  act(room, 'castVote', all[0], { target: all[1].num }); // changed their mind
+  act(room, 'skipVote', all[5]);
+  assert.strictEqual(room.phase, 'VOTING');
+  advance(room);
+  assert.strictEqual(room.result.skipped, undefined);
+  assert.strictEqual(room.result.eliminatedNum, null);
+});
+
 console.log(`\n${n} rule checks passed.`);

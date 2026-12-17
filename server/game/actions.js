@@ -1,7 +1,7 @@
 // Player actions (night abilities, voting, hunter shot, chat) and moderator controls, keyed by socket event.
 const { AFTER_HUNTER_MS } = require('./constants');
 const { fail, now, uid, byNum, aliveByNum, log, gmLog } = require('./store');
-const { finishStep, resolveVoting, killPlayers, finishDeaths, hunterTimeout, advance, voters } = require('./flow');
+const { finishStep, resolveVoting, killPlayers, finishDeaths, hunterTimeout, advance, voters, skipVoting, skipCount, skipNeeded } = require('./flow');
 
 const isGM = (room, me) => me.id === room.gmId;
 
@@ -150,7 +150,18 @@ const actions = {
       if (tp.num === room.exiled) fail('That player is away from the village today.');
     }
     if (room.votes[me.id] === undefined) room.voteOrder.push(me.id);
-    room.votes[me.id] = t; // 0 = skip
+    room.votes[me.id] = t; // 0 = No Vote
+    if (voters(room).every((p) => room.votes[p.id] !== undefined)) resolveVoting(room);
+  },
+  // "Skip vote": when more than half of the room's maximum players ask for it, the whole vote is skipped.
+  skipVote(room, me) {
+    if (room.phase !== 'VOTING') fail('Voting is not open.');
+    if (isGM(room, me)) fail('The Game Moderator does not vote.');
+    if (!me.alive) fail('Dead players cannot vote.');
+    if (room.exiled === me.num) fail('You are away from the village today and cannot vote.');
+    if (room.votes[me.id] === undefined) room.voteOrder.push(me.id);
+    room.votes[me.id] = -1;
+    if (skipCount(room) >= skipNeeded(room)) return skipVoting(room);
     if (voters(room).every((p) => room.votes[p.id] !== undefined)) resolveVoting(room);
   },
   hunterShoot(room, me, { target }) {

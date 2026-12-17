@@ -266,34 +266,57 @@ function enterVoting(room) {
   log(room, 'Voting begins.', 'sys');
 }
 
+const SKIP_VOTE = -1; // ballot value: "skip this whole vote" (0 = No Vote)
+const SKIP_SHOW_MS = 3000;
+
+// How many players asked to skip the vote, and how many it takes: more than half of the room's maximum players.
+const skipCount = (room) => Object.values(room.votes || {}).filter((v) => v === SKIP_VOTE).length;
+const skipNeeded = (room) => Math.floor(room.settings.maxPlayers / 2) + 1;
+
+// More than half of the maximum players chose to skip: no ballots are counted, nobody is banished,
+// and after a short message the night begins.
+function skipVoting(room) {
+  const anon = room.settings.anonymousVote;
+  setPhase(room, 'RESULT', SKIP_SHOW_MS);
+  room.result = { skipped: true, ballots: [], tally: [], eliminatedNum: null, tie: false, blocked: false, noVote: 0, anonymous: anon, saved: null };
+  room.votes = null;
+  log(room, 'More than half of the players chose to skip this vote.', 'vote');
+  finishDeaths(room);
+}
+
 function resolveVoting(room) {
   const anon = room.settings.anonymousVote;
   const order = [...room.voteOrder];
   voters(room).forEach((p) => { if (!order.includes(p.id)) order.push(p.id); });
   const counts = {};
+  let noVote = 0; // "No Vote" ballots (also players who did not vote, or asked to skip the vote) count as one vote together
   const ballots = order.map((pid, i) => {
     const voter = byId(room, pid);
     const raw = room.votes[pid];
-    const target = raw ? byNum(room, raw) : null;
+    const target = raw > 0 ? byNum(room, raw) : null;
     if (target) counts[target.num] = (counts[target.num] || 0) + (voter.role === 'mayor' ? 2 : 1); // Mayor counts twice
+    else noVote++;
     return {
       voter: anon ? `Player ${i + 1}` : voter.name,
       target: target ? target.name : null,
-      noVote: raw === undefined,
+      kind: target ? 'vote' : raw === SKIP_VOTE ? 'skip' : 'none',
     };
   });
-  const tally = Object.entries(counts)
+  const players = Object.entries(counts)
     .map(([num, count]) => ({ num: Number(num), name: byNum(room, Number(num)).name, count }))
     .sort((a, b) => b.count - a.count);
-  const tie = tally.length > 1 && tally[0].count === tally[1].count;
-  const eliminated = tally.length && !tie ? byNum(room, tally[0].num) : null;
+  const tally = noVote ? [...players, { num: 0, name: 'No Vote', count: noVote }].sort((a, b) => b.count - a.count) : players;
+  const tie = players.length > 1 && players[0].count === players[1].count;
+  // "No Vote" competes like a candidate: if it ties or beats the most-voted player, nobody is banished.
+  const blocked = !!players.length && !tie && noVote >= players[0].count;
+  const eliminated = players.length && !tie && !blocked ? byNum(room, players[0].num) : null;
 
   setPhase(room, 'RESULT', RESULT_MS);
-  room.result = { ballots, tally, eliminatedNum: eliminated ? eliminated.num : null, tie, anonymous: anon, saved: null };
+  room.result = { ballots, tally, eliminatedNum: eliminated ? eliminated.num : null, tie, blocked, noVote, anonymous: anon, saved: null };
   room.votes = null;
   if (eliminated) killPlayers(room, [eliminated], 'vote');
   else {
-    log(room, tie ? 'The vote is tied. Nobody is banished.' : 'Nobody was banished.', 'vote');
+    log(room, tie ? 'The vote is tied. Nobody is banished.' : blocked ? 'Too many players chose No Vote. Nobody is banished.' : 'Nobody was banished.', 'vote');
     finishDeaths(room);
   }
 }
@@ -320,5 +343,5 @@ function advance(room) {
 }
 
 module.exports = {
-  startGame, enterNight, finishStep, resolveVoting, killPlayers, finishDeaths, hunterTimeout, advance, voters,
+  startGame, enterNight, finishStep, resolveVoting, skipVoting, skipCount, skipNeeded, killPlayers, finishDeaths, hunterTimeout, advance, voters,
 };
