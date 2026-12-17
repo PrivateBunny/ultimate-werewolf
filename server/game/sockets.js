@@ -1,5 +1,6 @@
 // Socket.IO wiring: connection handlers, lobby actions, and the phase timer loop.
 const { sanitizeSettings } = require('./settings');
+const { buildDeck } = require('../../shared/deck');
 const { broadcast } = require('./view');
 const { startGame, advance, hunterTimeout } = require('./flow');
 const { actions } = require('./actions');
@@ -116,6 +117,22 @@ function attach(ioServer) {
       if (player.id !== room.gmId) fail('Only the Game Moderator can lock the room.');
       if (room.phase !== 'LOBBY') fail('The game has already started.');
       room.locked = !!locked;
+      broadcast(room);
+    });
+
+    // The Game Moderator can change any room setting while the room is still in the lobby.
+    on('updateSettings', ({ settings }) => {
+      const { room, player } = ctx();
+      if (player.id !== room.gmId) fail('Only the Game Moderator can change the settings.');
+      if (room.phase !== 'LOBBY') fail('Settings are locked once the game has started.');
+      const next = sanitizeSettings(settings);
+      const seated = room.players.filter((p) => p.id !== room.gmId).length;
+      if (next.maxPlayers < seated) {
+        fail(`${seated} players have already joined. Set the limit to ${seated} or more, or remove players first.`);
+      }
+      const deck = buildDeck(next.roles, next.maxPlayers);
+      if (deck.error) fail(`${deck.error} Raise the player limit or remove a role.`);
+      room.settings = next;
       broadcast(room);
     });
 
