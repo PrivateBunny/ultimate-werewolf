@@ -1,0 +1,231 @@
+// Deterministic checks of each role's rule from Werewolf.xlsx, run directly against the game engine.
+// Usage: npm run test:rules
+const assert = require('assert');
+const { sanitizeSettings } = require('../server/game/settings');
+const { addPlayer } = require('../server/game/store');
+const { enterNight, advance, hunterTimeout } = require('../server/game/flow');
+const { actions } = require('../server/game/actions');
+
+function setup(roles) {
+  const room = {
+    id: 't', code: 'TEST', gmId: null, gmNotes: [], exiled: null, muted: null, wolvesBlocked: false, tannerWon: false,
+    settings: sanitizeSettings({ maxPlayers: 10, roles: ['villager', 'werewolf', 'seer'], nightTime: 15, anonymousVote: false }),
+    locked: true, started: true, phase: 'LOBBY', round: 0, phaseStart: 0, endsAt: null, players: [], nextNum: 1,
+    chat: [], log: [], night: null, votes: null, voteOrder: [], result: null, pending: null, pendingWinner: null, winner: null,
+  };
+  room.gmId = addPlayer(room, 'GM', null).id;
+  roles.forEach((r, i) => { addPlayer(room, 'P' + (i + 1), null).role = r; });
+  enterNight(room);
+  return room;
+}
+const P = (room, role) => room.players.find((p) => p.role === role && p.id !== room.gmId);
+const V = (room, i) => room.players.filter((p) => p.role === 'villager')[i];
+const act = (room, name, who, payload = {}) => actions[name](room, who, payload);
+const throws = (fn, re) => assert.throws(fn, (e) => re.test(e.message));
+const step = (room) => room.night && room.night.step;
+
+// Plays out a night: `plan` maps role -> [action, payload]. Roles not in the plan do nothing (timeout via endStep).
+function night(room, plan = {}) {
+  let guard = 0;
+  while (room.phase === 'NIGHT' && guard++ < 20) {
+    const s = step(room);
+    const who = P(room, s);
+    const [name, payload] = plan[s] || [null];
+    if (name) act(room, name, who, payload);
+    else if (s === 'werewolf') room.players.filter((p) => p.role === 'werewolf').forEach((w) => act(room, 'wolfVote', w, { target: 0 }));
+    else advance(room); // time runs out
+  }
+}
+function toNight(room, votes = {}) { // day -> vote (default: everyone skips) -> next night
+  let guard = 0;
+  while (room.phase !== 'NIGHT' && room.phase !== 'ENDED' && guard++ < 20) {
+    if (room.pending) hunterTimeout(room);
+    else if (room.phase === 'VOTING') {
+      room.players.filter((p) => p.alive && p.id !== room.gmId && p.num !== room.exiled).forEach((p) => {
+        if (room.phase === 'VOTING') act(room, 'castVote', p, { target: votes[p.num] === p.num ? 0 : votes[p.num] || 0 }); // nobody votes for themselves
+      });
+    } else advance(room);
+  }
+}
+const logs = (room) => room.log.map((l) => l.text).join('\n');
+let n = 0;
+const t = (name, fn) => { fn(); n++; console.log('ok  -', name); };
+
+t('night calls roles in the sheet order (Priest, Bodyguard, Werewolves, Witch, Seer, Spellcaster, Old Hag)', () => {
+  const room = setup(['priest', 'bodyguard', 'werewolf', 'witch', 'seer', 'spellcaster', 'oldhag', 'villager']);
+  const seen = [];
+  while (room.phase === 'NIGHT') { seen.push(step(room)); advance(room); }
+  assert.deepStrictEqual(seen, ['priest', 'bodyguard', 'werewolf', 'witch', 'seer', 'spellcaster', 'oldhag']);
+});
+
+t('a role can only act while it is being called', () => {
+  const room = setup(['priest', 'werewolf', 'seer', 'villager', 'villager']);
+  throws(() => act(room, 'seerCheck', P(room, 'seer'), { target: 2 }), /not your turn/);
+  throws(() => act(room, 'priestBless', V(room, 0), { target: 2 }), /not your turn/);
+});
+
+t('Priest: blessing stops the next kill, then is used up; the Priest cannot bless himself', () => {
+  const room = setup(['werewolf', 'seer', 'priest', 'villager', 'villager']);
+  const priest = P(room, 'priest'); const v = V(room, 0);
+  throws(() => act(room, 'priestBless', priest, { target: priest.num }), /himself/);
+  night(room, { priest: ['priestBless', { target: v.num }], werewolf: null });
+  room.night = room.night || null;
+  assert.ok(v.blessed && priest.blessingUsed);
+  toNight(room);
+  const wolf = P(room, 'werewolf');
+  assert.strictEqual(step(room), 'werewolf', 'priest is no longer called after using the blessing');
+  act(room, 'wolfVote', wolf, { target: v.num });
+  night(room);
+  assert.ok(v.alive && !v.blessed, 'blessed player survived the attack');
+});
+
+t('Tough Guy: dies the following night, and players are told nobody died', () => {
+  const room = setup(['werewolf', 'seer', 'toughguy', 'villager', 'villager']);
+  const tg = P(room, 'toughguy');
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: tg.num });
+  night(room);
+  assert.ok(tg.alive && tg.doomed);
+  assert.match(logs(room), /Nobody died last night/);
+  toNight(room);
+  night(room);
+  assert.ok(!tg.alive, 'died the next night');
+});
+
+t('Diseased: eaten by the wolves, so they cannot hunt the following night', () => {
+  const room = setup(['werewolf', 'seer', 'diseased', 'villager', 'villager', 'villager']);
+  const d = P(room, 'diseased');
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: d.num });
+  night(room);
+  assert.ok(!d.alive);
+  toNight(room);
+  assert.strictEqual(step(room), 'seer', 'werewolf step skipped');
+  assert.ok(room.night.wolvesBlocked && room.night.wolfTarget === null);
+  night(room);
+  assert.match(logs(room), /Nobody died last night/);
+});
+
+t('Cupid: soulmates die together at night, but banishment does not break the bond', () => {
+  const room = setup(['werewolf', 'seer', 'cupid', 'villager', 'villager', 'villager']);
+  const a = V(room, 0); const b = V(room, 1);
+  act(room, 'cupidPick', P(room, 'cupid'), { a: a.num, b: b.num });
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: a.num });
+  night(room);
+  assert.ok(!a.alive && !b.alive, 'partner died of a broken heart');
+  const room2 = setup(['werewolf', 'seer', 'cupid', 'villager', 'villager', 'villager']);
+  const c = V(room2, 0); const d = V(room2, 1);
+  act(room2, 'cupidPick', P(room2, 'cupid'), { a: c.num, b: d.num });
+  night(room2);
+  toNight(room2, Object.fromEntries(room2.players.map((p) => [p.num, c.num])));
+  assert.ok(!c.alive && d.alive, 'lynching one soulmate does not kill the other');
+});
+
+t('Bodyguard: protects from the wolves, never himself, never the same player twice in a row', () => {
+  const room = setup(['werewolf', 'seer', 'bodyguard', 'villager', 'villager']);
+  const bg = P(room, 'bodyguard'); const v = V(room, 0);
+  throws(() => act(room, 'bodyguardProtect', bg, { target: bg.num }), /himself/);
+  act(room, 'bodyguardProtect', bg, { target: v.num });
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: v.num });
+  night(room);
+  assert.ok(v.alive);
+  toNight(room);
+  throws(() => act(room, 'bodyguardProtect', bg, { target: v.num }), /two nights in a row/);
+});
+
+t('Witch: one use per game, heal or poison', () => {
+  const room = setup(['werewolf', 'seer', 'witch', 'villager', 'villager']);
+  const w = P(room, 'witch'); const v = V(room, 0); const v2 = V(room, 1);
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: v.num });
+  act(room, 'witchHeal', w);
+  night(room);
+  assert.ok(v.alive && w.abilityUsed);
+  toNight(room);
+  assert.notStrictEqual(step(room), 'witch', 'witch is not called again');
+  assert.ok(v2.alive);
+});
+
+t('Seer: Lycan looks like a wolf, Sorcerer looks like a villager; Sorcerer finds the Seer', () => {
+  const room = setup(['werewolf', 'seer', 'lycan', 'sorcerer', 'villager']);
+  const seer = P(room, 'seer');
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: 0 });
+  act(room, 'seerCheck', seer, { target: P(room, 'lycan').num });
+  assert.ok(room.night.seerResult.isWolf);
+  act(room, 'sorcererCheck', P(room, 'sorcerer'), { target: seer.num });
+  assert.ok(room.night.sorcererResult.isSeer);
+  night(room);
+  toNight(room);
+  night(room, { werewolf: null, seer: ['seerCheck', { target: P(room, 'sorcerer').num }] });
+  assert.ok(seer.visions.length === 2 && /not on the wolf team/.test(seer.visions[1].text));
+});
+
+t('Spellcaster silences (still votes); Old Hag removes a player from chat, voting and being voted', () => {
+  const room = setup(['werewolf', 'seer', 'spellcaster', 'oldhag', 'villager', 'villager']);
+  const sc = P(room, 'spellcaster'); const hag = P(room, 'oldhag'); const v = V(room, 0); const seer = P(room, 'seer');
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: 0 });
+  act(room, 'seerCheck', seer, { target: v.num });
+  act(room, 'spellcasterMute', sc, { target: v.num });
+  act(room, 'oldHagPox', hag, { target: seer.num });
+  assert.strictEqual(room.phase, 'DAY');
+  throws(() => act(room, 'chat', v, { text: 'hi' }), /silenced/);
+  throws(() => act(room, 'chat', seer, { text: 'hi' }), /away/);
+  act(room, 'chat', sc, { text: 'hello' });
+  while (room.phase !== 'VOTING') advance(room);
+  throws(() => act(room, 'castVote', seer, { target: 0 }), /away/);
+  throws(() => act(room, 'castVote', v, { target: seer.num }), /away/);
+  act(room, 'castVote', v, { target: sc.num });
+  toNight(room);
+  assert.strictEqual(room.muted, null);
+  night(room, { werewolf: null });
+  throws(() => act(room, 'spellcasterMute', sc, { target: v.num }), /not your turn|twice/);
+});
+
+t('Prince survives the first banishment; Mayor counts as two votes', () => {
+  const room = setup(['werewolf', 'seer', 'prince', 'mayor', 'villager', 'villager']);
+  const prince = P(room, 'prince'); const mayor = P(room, 'mayor');
+  night(room);
+  toNight(room, Object.fromEntries(room.players.map((p) => [p.num, prince.num])));
+  assert.ok(prince.alive && prince.princeRevealed);
+  assert.match(logs(room), /revealed as the Prince/);
+  const room2 = setup(['werewolf', 'seer', 'mayor', 'villager', 'villager', 'villager']);
+  const m = P(room2, 'mayor'); const a = V(room2, 0); const b = V(room2, 1);
+  night(room2);
+  while (room2.phase !== 'VOTING') advance(room2);
+  act(room2, 'castVote', m, { target: a.num });
+  act(room2, 'castVote', V(room2, 2), { target: a.num }); // a: 2+1 = 3 votes
+  act(room2, 'castVote', a, { target: b.num });
+  act(room2, 'castVote', b, { target: a.num }); // wait: a gets 4
+  act(room2, 'castVote', P(room2, 'werewolf'), { target: b.num });
+  act(room2, 'castVote', P(room2, 'seer'), { target: b.num });
+  assert.strictEqual(room2.result.tally[0].name, a.name);
+  assert.strictEqual(room2.result.tally[0].count, 4, 'mayor vote counted twice (2 + 1 + 1)');
+});
+
+t('Hunter: shoots one player or spares everyone; Old Hag victim is safe from the shot', () => {
+  const room = setup(['werewolf', 'seer', 'hunter', 'oldhag', 'villager', 'villager']);
+  const h = P(room, 'hunter'); const hag = P(room, 'oldhag'); const v = V(room, 0);
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: h.num });
+  act(room, 'seerCheck', P(room, 'seer'), { target: v.num });
+  act(room, 'oldHagPox', hag, { target: v.num });
+  assert.ok(!h.alive && room.pending && room.pending.playerId === h.id);
+  throws(() => act(room, 'hunterShoot', h, { target: v.num }), /safe from your shot/);
+  act(room, 'hunterShoot', h, { target: hag.num });
+  assert.ok(!hag.alive && !room.pending);
+});
+
+t('Tanner wins when killed, and the game goes on', () => {
+  const room = setup(['werewolf', 'seer', 'tanner', 'villager', 'villager', 'villager']);
+  const tn = P(room, 'tanner');
+  act(room, 'wolfVote', P(room, 'werewolf'), { target: tn.num });
+  night(room);
+  assert.ok(!tn.alive && room.tannerWon && !room.pendingWinner);
+});
+
+t('Villagers win when the last werewolf is banished', () => {
+  const room = setup(['werewolf', 'seer', 'villager', 'villager', 'villager']);
+  night(room);
+  toNight(room, Object.fromEntries(room.players.map((p) => [p.num, P(room, 'werewolf').num])));
+  advance(room);
+  assert.strictEqual(room.phase, 'ENDED');
+  assert.strictEqual(room.winner, 'village');
+});
+
+console.log(`\n${n} rule checks passed.`);

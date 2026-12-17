@@ -6,13 +6,15 @@ export default function ResultPanel({ state }) {
   if (!r) return null;
   const top = r.tally.length ? r.tally[0].count : 0;
   const elim = state.players.find((p) => p.num === r.eliminatedNum);
+  const saved = r.saved && state.players.find((p) => p.num === r.saved.num);
   let verdict = 'Nobody was banished.';
-  if (elim) verdict = `${elim.name} is banished.`;
+  if (saved) verdict = r.saved.by === 'prince' ? `${saved.name} is the Prince and cannot be banished!` : `A holy light shields ${saved.name}. The banishment fails.`;
+  else if (elim) verdict = `${elim.name} is banished.`;
   else if (r.tie) verdict = 'It’s a tie. Nobody is banished.';
   return (
     <>
       <h2 className="verdict">{verdict}</h2>
-      {elim && elim.role && <p className="muted">They were the {ROLES[elim.role].emoji} {ROLES[elim.role].name}.</p>}
+      {!saved && elim && elim.role && <p className="muted">They were the {ROLES[elim.role].emoji} {ROLES[elim.role].name}.</p>}
       {r.tally.map((t) => (
         <div className="bar" key={t.num}>
           <span className="tname">{t.name}</span>

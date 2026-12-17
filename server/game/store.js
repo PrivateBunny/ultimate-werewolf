@@ -34,15 +34,30 @@ function shuffle(a) {
 
 const byId = (room, id) => room.players.find((p) => p.id === id);
 const byNum = (room, num) => room.players.find((p) => p.num === num);
+// The Game Moderator (room.gmId) narrates and never plays, so these helpers leave them out.
+const playing = (room) => room.players.filter((p) => p.id !== room.gmId);
+const alivePlayers = (room) => playing(room).filter((p) => p.alive);
 const aliveByNum = (room, num) => {
   const p = byNum(room, Number(num));
-  return p && p.alive ? p : null;
+  return p && p.alive && p.id !== room.gmId ? p : null;
 };
-const alivePlayers = (room) => room.players.filter((p) => p.alive);
 
 function log(room, text, kind = 'info') {
   room.log.push({ t: now(), round: room.round, text, kind });
   if (room.log.length > 300) room.log.shift();
+}
+// Moderator-only notes: everything that happens in secret.
+function gmLog(room, text) {
+  room.gmNotes.push({ t: now(), round: room.round, text });
+  if (room.gmNotes.length > 300) room.gmNotes.shift();
+}
+
+// Per-game state of a player's role. Reset when the game starts.
+function freshRoleState() {
+  return {
+    alive: true, lastProtected: null, hunterShot: false, visions: [], blessed: false, blessingUsed: false,
+    abilityUsed: false, doomed: false, princeRevealed: false, soulmate: null, muteHistory: [],
+  };
 }
 
 function addPlayer(room, name, socketId) {
@@ -52,7 +67,7 @@ function addPlayer(room, name, socketId) {
   while (taken(name)) name = `${base} (${i++})`;
   const p = {
     id: uid(), num: room.nextNum++, name, socketId, connected: true, alive: true, role: null,
-    potions: null, lastProtected: null, hunterShot: false, seerLog: [], dcTimer: null, lastChat: 0,
+    dcTimer: null, lastChat: 0, ...freshRoleState(),
   };
   room.players.push(p);
   return p;
@@ -72,5 +87,5 @@ function deleteRoom(room) {
 
 module.exports = {
   rooms, codes, ctx, UserError, fail, now, uid, clamp, cleanName, genCode, shuffle,
-  byId, byNum, aliveByNum, alivePlayers, log, addPlayer, setPhase, deleteRoom,
+  byId, byNum, aliveByNum, alivePlayers, playing, log, gmLog, addPlayer, freshRoleState, setPhase, deleteRoom,
 };

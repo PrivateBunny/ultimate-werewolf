@@ -14,7 +14,7 @@ function removePlayer(room, p, kicked) {
   room.players = room.players.filter((x) => x.id !== p.id);
   if (kicked && p.socketId) io.to(p.socketId).emit('kicked');
   if (!room.players.length) return deleteRoom(room);
-  if (room.hostId === p.id) room.hostId = room.players[0].id;
+  if (room.gmId === p.id) room.gmId = room.players[0].id; // the next person becomes Game Moderator
   broadcast(room);
 }
 
@@ -64,8 +64,8 @@ function attach(ioServer) {
       const room = rooms.get(codes.get(String(code || '').toUpperCase()));
       if (!room) return { ok: true, exists: false };
       return {
-        ok: true, exists: true, locked: room.locked, full: room.players.length >= room.settings.maxPlayers,
-        count: room.players.length, max: room.settings.maxPlayers,
+        ok: true, exists: true, locked: room.locked, full: room.players.length >= room.settings.maxPlayers + 1,
+        count: room.players.length - 1, max: room.settings.maxPlayers,
       };
     });
 
@@ -73,13 +73,13 @@ function attach(ioServer) {
       const nm = cleanName(name);
       if (!nm) fail('Enter your name first.');
       const room = {
-        id: uid(), code: genCode(), hostId: null, settings: sanitizeSettings(settings), locked: false,
+        id: uid(), code: genCode(), gmId: null, gmNotes: [], exiled: null, muted: null, wolvesBlocked: false, tannerWon: false, settings: sanitizeSettings(settings), locked: false,
         started: false, phase: 'LOBBY', round: 0, phaseStart: now(), endsAt: null, players: [], nextNum: 1,
         chat: [], log: [], night: null, votes: null, voteOrder: [], result: null, pending: null,
         pendingWinner: null, winner: null, lastActive: now(),
       };
       const p = addPlayer(room, nm, socket.id);
-      room.hostId = p.id;
+      room.gmId = p.id;
       rooms.set(room.id, room);
       codes.set(room.code, room.id);
       bind(room, p);
@@ -92,7 +92,8 @@ function attach(ioServer) {
       const room = rooms.get(codes.get(c));
       if (!room) fail('That room code is invalid or has expired.');
       if (room.locked) fail('This room is locked. Ask the host to unlock it.');
-      if (room.players.length >= room.settings.maxPlayers) fail('This room is full.');
+      // the Game Moderator takes one seat on top of maxPlayers
+      if (room.players.length >= room.settings.maxPlayers + 1) fail('This room is full.');
       const nm = cleanName(name);
       if (!nm) fail('Enter your name first.');
       const p = addPlayer(room, nm, socket.id);
@@ -112,7 +113,7 @@ function attach(ioServer) {
 
     on('setLock', ({ locked }) => {
       const { room, player } = ctx();
-      if (player.id !== room.hostId) fail('Only the host can lock the room.');
+      if (player.id !== room.gmId) fail('Only the Game Moderator can lock the room.');
       if (room.phase !== 'LOBBY') fail('The game has already started.');
       room.locked = !!locked;
       broadcast(room);
@@ -120,11 +121,21 @@ function attach(ioServer) {
 
     on('kick', ({ num }) => {
       const { room, player } = ctx();
-      if (player.id !== room.hostId) fail('Only the host can remove players.');
+      if (player.id !== room.gmId) fail('Only the Game Moderator can remove players.');
       if (room.phase !== 'LOBBY') fail('You can only remove players in the lobby.');
       const t = byNum(room, Number(num));
       if (!t || t.id === player.id) fail('Pick another player.');
       removePlayer(room, t, true);
+    });
+
+    on('transferGM', ({ num }) => {
+      const { room, player } = ctx();
+      if (player.id !== room.gmId) fail('Only the Game Moderator can hand over the role.');
+      if (room.phase !== 'LOBBY') fail('The role can only be transferred in the lobby.');
+      const t = byNum(room, Number(num));
+      if (!t || t.id === player.id) fail('Pick another player.');
+      room.gmId = t.id;
+      broadcast(room);
     });
 
     on('startGame', () => {

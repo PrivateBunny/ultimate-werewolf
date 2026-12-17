@@ -1,26 +1,38 @@
 'use client';
 import { ROLES } from '@/shared/roles';
 
-export default function PlayerList({ state, act, canKick }) {
+export default function PlayerList({ state, act, isLobby }) {
   const inGame = state.phase !== 'LOBBY';
-  const alive = state.players.filter((p) => p.alive).length;
+  const gm = state.players.find((p) => p.isGM);
+  const players = state.players.filter((p) => !p.isGM);
+  const alive = players.filter((p) => p.alive).length;
+  const amGM = state.me.isGM;
+
+  const row = (p) => (
+    <li key={p.num} className={p.alive ? '' : 'dead'}>
+      <span className="avatar">{p.name[0].toUpperCase()}</span>
+      <span className="pname">{p.name}{p.num === state.me.num ? ' (you)' : ''}</span>
+      {p.isGM && <span className="chip" title="Narrates and controls the game">🎙️ Game Moderator</span>}
+      {inGame && !p.isGM && p.role && <span className="chip" title={ROLES[p.role].name}>{ROLES[p.role].emoji} {ROLES[p.role].name}</span>}
+      {inGame && !p.isGM && !p.alive && !p.role && <span className="chip">💀</span>}
+      {p.exiled && <span className="chip" title="Struck by the Old Hag's pox">🏚️ Away</span>}
+      {p.muted && <span className="chip" title="Silenced by the Spellcaster">🤐 Silenced</span>}
+      <span className={`dot${p.connected ? '' : ' off'}`} title={p.connected ? 'Online' : 'Offline'} />
+      {isLobby && amGM && !p.isGM && (
+        <>
+          <button className="btn ghost small" onClick={() => act('transferGM', { num: p.num })} title="Hand over the Game Moderator role">Make moderator</button>
+          <button className="btn ghost small" onClick={() => act('kick', { num: p.num })}>Remove</button>
+        </>
+      )}
+    </li>
+  );
+
   return (
     <section className="card">
-      <h3>{inGame ? `Villagers (${alive} alive)` : `Players (${state.players.length}/${state.settings.maxPlayers})`}</h3>
+      <h3>{inGame ? `Villagers (${alive} alive)` : `Players (${players.length}/${state.settings.maxPlayers})`}</h3>
       <ul className="plist">
-        {state.players.map((p) => (
-          <li key={p.num} className={p.alive ? '' : 'dead'}>
-            <span className="avatar">{p.name[0].toUpperCase()}</span>
-            <span className="pname">{p.name}{p.num === state.me.num ? ' (you)' : ''}</span>
-            {p.isHost && <span className="chip" title="Host">👑 </span>}
-            {inGame && p.role && <span className="chip" title={ROLES[p.role].name}>{ROLES[p.role].emoji} {ROLES[p.role].name}</span>}
-            {inGame && !p.alive && !p.role && <span className="chip">💀</span>}
-            <span className={`dot${p.connected ? '' : ' off'}`} title={p.connected ? 'Online' : 'Offline'} />
-            {canKick && p.num !== state.me.num && (
-              <button className="btn ghost small" onClick={() => act('kick', { num: p.num })}>Remove</button>
-            )}
-          </li>
-        ))}
+        {gm && row(gm)}
+        {players.map(row)}
       </ul>
     </section>
   );

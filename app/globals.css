@@ -196,3 +196,22 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
   .theme, .theme * { transition: none !important; }
   .rolecard { animation: none; }
 }
+
+/* roles with village-impact points */
+.pts { align-self: flex-start; font-weight: 800; font-size: .85rem; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--line); }
+.pts.pos { color: var(--ok); border-color: currentColor; }
+.pts.neg { color: var(--danger); border-color: currentColor; }
+.balance { border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.balance .meter { height: 8px; margin-top: 10px; position: relative; }
+.balance .meter::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--ink); opacity: .5; }
+
+/* night calling and moderator tools */
+.callbanner { background: color-mix(in srgb, var(--accent) 18%, transparent); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-weight: 700; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); } }
+.card.gm { border-color: var(--accent); }
+.callorder { list-style: none; margin: 12px 0 0; padding: 0; }
+.callorder li { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; flex-wrap: wrap; }
+.callorder li.active { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.callorder li.pending, .callorder li.passed { opacity: .65; }
+.msg.gm { color: var(--accent); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .callbanner { animation: none; } }

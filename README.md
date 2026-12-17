@@ -33,11 +33,20 @@ Run `npm run test:smoke` (with the server running) to play a scripted game end t
 
 ## Rules as implemented
 
-- **Rooms**: the host creates a room and gets a 6-character code plus an invite link (`/room/CODE`). The host can lock the room; while locked, nobody new can join by code or link. When the game starts, the code and link expire.
-- **Roles**: Villager, Werewolf and Seer are always on. Optional: Doctor, Witch, Hunter (one each). Wolves = floor(players / 4), minimum 1.
-- **Phases**: Nighttime → Daytime (who died) → Discussion → Voting → Voting Result → Nighttime… until the village or the wolves win.
-- **Anonymous vote**: the Voting Result lists voters as `Player 1`, `Player 2`… in the order the first ballots were cast, so names are hidden. Switch it off to show real names.
+- **Rooms**: the host creates a room and gets a 6-character code plus an invite link (`/room/CODE`). The Game Moderator can lock the room; while locked, nobody new can join by code or link. When the game starts, the code and link expire.
+- **Game Moderator** (🎙️): the host starts as the moderator and can hand the role to any player in the lobby (the new moderator also gets the lock, remove and start controls). The moderator narrates and controls the game but does not play and does not count toward "maximum players". They see every role, a secret log of every night action, and a status board (soulmates, blessings, wounds...). They can skip a role call or phase and speak to everyone in the narrator chat. The sheet lists no exceptions to what the moderator may see, so there are none.
+- **Roles**: imported from `Werewolf.xlsx` into `shared/roles.js` (17 roles, each with its point value = impact on the village). Villager, Werewolf and Seer are always on; every other role appears once. Werewolves = floor(players / 4), minimum 1. The create-room page shows the points total as a balance meter.
+- **Night**: the moderator automatically calls roles in the sheet's order (Priest, Bodyguard, Werewolves, Witch, Seer, Spellcaster, Old Hag). Cupid (night 1 only, first) and Sorcerer (after the Seer) are not on the sheet's calling list but have night abilities, so they were slotted in. Only the called role can act, and each call lasts the "night time per role call" setting. Werewolves must all pick the same victim in time, otherwise nobody is attacked.
+- **Day**: Daytime (who died) -> Discussion -> Voting -> Voting Result. Mayor counts as two votes; Prince survives the first banishment; Old Hag's target is away for the day (no chat, no voting, cannot be voted, safe from the Hunter); Spellcaster's target is silenced but can still vote.
+- **Win**: the village wins when no Werewolf is left. The wolves win when Werewolves + Sorcerer are at least half of the living players. The Tanner wins in addition if he is killed.
+- **Anonymous vote**: the Voting Result lists voters as `Player 1`, `Player 2`... in the order the first ballots were cast. Switch it off to show real names.
 - Players can reconnect after a refresh (session kept in localStorage).
+
+## Tests
+
+    npm run test:rules        # deterministic check of every role's rule (no server needed)
+    npm start                 # in another terminal, then:
+    URL=http://localhost:3000 GAMES=4 npm run test:smoke   # bots play full games over sockets
 
 ## Project structure
 
@@ -53,13 +62,14 @@ Run `npm run test:smoke` (with the server running) to play a scripted game end t
       CreateRoomScreen.js      host settings form
       RoomScreen.js            connects to the room, shows Lobby / Game / JoinCard
     components/
-      common/                  Chat, PlayerList, Targets, Range, Switch
+      common/                  Chat, PlayerList, Targets, Range, Switch, RolePicker, BalanceMeter
       lobby/Lobby.js           waiting room (code, invite link, lock, start)
-      game/                    Game (layout) + NightPanel, VotingPanel, ResultPanel,
-                               HunterBox, EventList, phases
+      game/                    Game (layout) + NightPanel (player abilities), GmPanel (moderator),
+                               VotingPanel, ResultPanel, HunterBox, EventList, phases
       room/JoinCard.js         join form for invite links
     lib/                     Browser helpers: socket.js, session.js (name + saved room), format.js
-    shared/roles.js          Role definitions used by both server and UI
+    shared/roles.js          Roles imported from Werewolf.xlsx + night CALL_ORDER (edit roles here)
+    shared/deck.js           Builds the role deck and the balance score (server + UI)
     server/
       index.js                 single-host mode: Next.js + Socket.IO in one process
       game-server.js           game server only (use with the website on Vercel)
@@ -68,9 +78,10 @@ Run `npm run test:smoke` (with the server running) to play a scripted game end t
         settings.js            validates create-room settings
         store.js               in-memory rooms and shared helpers
         view.js                what each player is allowed to see
-        flow.js                phases, night resolution, deaths, voting, win check
-        actions.js             player abilities, votes, hunter shot, chat
+        flow.js                night call sequence, night resolution, deaths, voting, win check
+        actions.js             role abilities, votes, hunter shot, chat, moderator skip
         sockets.js             Socket.IO events and the phase timer loop
-    scripts/smoke-test.js    plays a scripted game end to end
+    scripts/rules-test.js    one check per role rule
+    scripts/smoke-test.js    bots play full games over sockets
 
 Where to change things: a rule or timer -> `server/game/`; a page layout -> `screens/`; a piece of UI shared between screens -> `components/`; a role's text -> `shared/roles.js`.

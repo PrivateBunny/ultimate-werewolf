@@ -9,6 +9,14 @@ import EventList from './EventList';
 import VotingPanel from './VotingPanel';
 import ResultPanel from './ResultPanel';
 import HunterBox from './HunterBox';
+import GmPanel from './GmPanel';
+
+const WIN_TEXT = {
+  wolves: 'You win when the werewolves equal or outnumber everyone else.',
+  village: 'You win when every werewolf is gone.',
+  other: 'You win only if you are killed. The other teams can still win too.',
+  moderator: 'You do not play. Narrate, keep the game moving, and watch every secret unfold.',
+};
 
 export default function Game({ state, now, act, onLeave }) {
   const { me, phase } = state;
@@ -20,7 +28,16 @@ export default function Game({ state, now, act, onLeave }) {
   const secs = Math.ceil(left / 1000);
 
   let panel;
-  if (phase === 'NIGHT') panel = <NightPanel state={state} act={act} />;
+  if (phase === 'NIGHT') {
+    panel = me.isGM ? (
+      <>
+        <h3>The village sleeps</h3>
+        <p className="announce">
+          {state.night && state.night.step ? <>Calling the <b>{ROLES[state.night.step].emoji} {ROLES[state.night.step].name}</b>…</> : 'Dawn is near…'}
+        </p>
+      </>
+    ) : <NightPanel state={state} act={act} />;
+  }
   else if (phase === 'DAY') {
     panel = (<><h3>The village wakes</h3><EventList state={state} /><p className="muted">Discussion starts shortly.</p></>);
   } else if (phase === 'DISCUSSION') {
@@ -38,6 +55,7 @@ export default function Game({ state, now, act, onLeave }) {
     panel = (
       <div className="winner">
         <h2>{state.winner === 'village' ? 'The village wins' : 'The werewolves win'}</h2>
+        {state.tannerWon && <p className="announce">🪢 The Tanner was killed and wins too!</p>}
         <p className="muted">Everyone’s roles are revealed in the player list. The room code has expired, so create a new room to play again.</p>
         <button className="btn big" onClick={onLeave}>Back to home</button>
       </div>
@@ -72,16 +90,18 @@ export default function Game({ state, now, act, onLeave }) {
         <div>
           <HunterBox state={state} act={act} secs={secs} />
           <section className="card">{panel}</section>
-          {me.role === 'seer' && me.seerLog.length > 0 && phase !== 'NIGHT' && (
+          {me.soulmate && (
+            <div className="notice">💘 Your soulmate is <b>{me.soulmate}</b>. If one of you dies, the other dies too (banishment does not count).</div>
+          )}
+          {me.visions.length > 0 && phase !== 'NIGHT' && (
             <section className="card">
-              <h3>🔮 Your visions</h3>
+              <h3>{role.emoji} Your visions</h3>
               <ul className="log">
-                {me.seerLog.map((s, i) => (
-                  <li key={i}>Night {s.round}: {s.name} is {s.isWolf ? 'a werewolf' : 'not a werewolf'}.</li>
-                ))}
+                {me.visions.map((v, i) => <li key={i}>Night {v.round}: {v.text}</li>)}
               </ul>
             </section>
           )}
+          {me.isGM && <GmPanel state={state} act={act} />}
           <section className="card">
             <h3>Village log</h3>
             <ul className="log">
@@ -101,7 +121,7 @@ export default function Game({ state, now, act, onLeave }) {
             <div className="big">{role.emoji}</div>
             <h2 style={{ margin: '12px 0 8px' }}>You are the {role.name}</h2>
             <p className="muted">{role.desc}</p>
-            <p className="small muted">{role.team === 'wolves' ? 'You win when the wolves equal or outnumber the village.' : 'You win when every werewolf is gone.'}</p>
+            <p className="small muted">{WIN_TEXT[role.team]}</p>
             <button className="btn" autoFocus onClick={() => setShowRole(false)}>Got it</button>
           </div>
         </div>

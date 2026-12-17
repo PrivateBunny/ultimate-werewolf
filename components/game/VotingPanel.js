@@ -4,8 +4,11 @@ import Targets from '@/components/common/Targets';
 export default function VotingPanel({ state, act }) {
   const { me, voting: v } = state;
   if (!v) return null;
-  if (!me.alive) return <p className="announce">The dead cannot vote. {v.voted} of {v.total} ballots are in.</p>;
-  const targets = state.players.filter((p) => p.alive && p.num !== me.num);
+  if (!v.canVote) {
+    const why = me.isGM ? 'You are the Game Moderator and do not vote.' : !me.alive ? 'The dead cannot vote.' : 'You are away from the village today and cannot vote.';
+    return <p className="announce">{why} {v.voted} of {v.total} ballots are in.</p>;
+  }
+  const targets = state.players.filter((p) => p.alive && !p.isGM && !p.exiled && p.num !== me.num);
   return (
     <>
       {state.settings.anonymousVote && (

@@ -1,77 +1,151 @@
-// End-to-end check: lobby lock, code expiry, night actions, discussion, anonymous vote, win.
-// Usage: start the server (npm start), then `URL=http://localhost:3000 npm run test:smoke`
+// End-to-end check with bots. Plays full games (random role sets) over real sockets:
+// the Game Moderator calls every role in order, called players use their abilities, and each
+// game is checked for visibility leaks (non-moderators must never see hidden roles).
+// Usage: start the server, then `URL=http://localhost:3000 GAMES=4 npm run test:smoke`
 const { io } = require('socket.io-client');
+const { ROLE_ORDER, ROLES } = require('../shared/roles');
+
 const URL = process.env.URL || 'http://localhost:3000';
+const GAMES = Number(process.env.GAMES || 3);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (cond, msg) => { if (!cond) throw new Error('FAIL: ' + msg); console.log('ok  -', msg); };
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 function client(name) {
   const s = io(URL, { transports: ['websocket'] });
-  const c = { name, s, state: null, emit: (ev, p = {}) => new Promise((r) => s.emit(ev, p, r)) };
-  s.on('state', (st) => { c.state = st; });
+  const c = { name, s, state: null, acted: '', emit: (ev, p = {}) => new Promise((r) => s.emit(ev, p, r)) };
+  s.on('state', (st) => { c.state = st; c.onState && c.onState(st); });
   return c;
 }
-async function waitFor(fn, label, timeout = 30000) {
-  const t = Date.now();
-  while (Date.now() - t < timeout) { if (fn()) return; await sleep(150); }
-  throw new Error('TIMEOUT waiting for ' + label);
+
+// What a bot does when its role is called.
+async function botNight(c, st) {
+  const n = st.night;
+  if (!n || !n.called || n.done) return;
+  const key = `${st.round}-${n.kind}`;
+  if (c.acted === key) return;
+  c.acted = key;
+  const others = st.players.filter((p) => p.alive && !p.isGM && p.num !== st.me.num);
+  const all = st.players.filter((p) => p.alive && !p.isGM);
+  const t = () => pick(others).num;
+  let r = { ok: true };
+  switch (n.kind) {
+    case 'cupid': { const a = pick(all).num; r = await c.emit('cupidPick', { a, b: pick(all.filter((p) => p.num !== a)).num }); break; }
+    case 'priest': r = await c.emit('priestBless', { target: t() }); break;
+    case 'bodyguard': r = await c.emit('bodyguardProtect', { target: pick(others.filter((p) => p.num !== n.blocked)).num }); break;
+    case 'werewolf': {
+      const prey = others.filter((p) => p.role !== 'werewolf');
+      r = await c.emit('wolfVote', { target: Math.min(...prey.map((p) => p.num)) });
+      break;
+    }
+    case 'witch': {
+      const x = Math.random();
+      if (x < 0.4) r = await c.emit('witchPoison', { target: t() });
+      else if (x < 0.7 && n.victim) r = await c.emit('witchHeal');
+      else r = await c.emit('nightPass');
+      break;
+    }
+    case 'seer': r = await c.emit('seerCheck', { target: t() }); break;
+    case 'sorcerer': r = await c.emit('sorcererCheck', { target: t() }); break;
+    case 'spellcaster': r = await c.emit('spellcasterMute', { target: pick(all.filter((p) => !(n.history || []).includes(p.num))).num }); break;
+    case 'oldhag': r = await c.emit('oldHagPox', { target: t() }); break;
+    default: break;
+  }
+  if (!r.ok) throw new Error(`${n.kind} action rejected: ${r.error}`);
+}
+
+function checkVisibility(c, st) {
+  if (st.phase === 'LOBBY' || st.phase === 'ENDED') return;
+  for (const p of st.players) {
+    if (c.isGM) { if (p.role == null) throw new Error('GM cannot see a role'); continue; }
+    if (p.num === st.me.num || p.isGM || !p.alive) continue;
+    const allowed = [null, 'prince'].concat(st.me.role === 'werewolf' ? ['werewolf'] : []);
+    if (!allowed.includes(p.role)) throw new Error(`${c.name} (${st.me.role}) can see ${p.name} is ${p.role}`);
+  }
+  if (!c.isGM && (st.gmNotes || st.intel)) throw new Error('player received moderator notes');
+}
+
+async function playGame(n) {
+  const optional = ROLE_ORDER.filter((r) => !ROLES[r].required);
+  const extras = optional.sort(() => Math.random() - 0.5).slice(0, 4 + (n % 4)); // with the seer: 5-8 special roles (+2 wolves fits 10 players)
+  const roles = ['villager', 'werewolf', 'seer', ...extras];
+  console.log(`\n--- game ${n + 1}: ${roles.join(', ')}`);
+  const gm = client('Moderator');
+  gm.isGM = true;
+  const ps = Array.from({ length: 10 }, (_, i) => client('P' + (i + 1)));
+  const created = await gm.emit('createRoom', { name: 'Moderator', settings: {
+    maxPlayers: 10, roles, discussionTime: 15, votingTime: 10, nightTime: 15, anonymousVote: true } });
+  ok(created.ok && created.code, 'room created ' + created.code);
+  await gm.emit('setLock', { locked: true });
+  let r = await ps[0].emit('joinRoom', { code: created.code, name: 'P1' });
+  ok(!r.ok, 'locked room rejects joins');
+  await gm.emit('setLock', { locked: false });
+  for (const c of ps) { r = await c.emit('joinRoom', { code: created.code, name: c.name }); if (!r.ok) throw new Error(c.name + ': ' + r.error); }
+  ok(true, '10 players + moderator joined');
+  const eleventh = client('Extra');
+  r = await eleventh.emit('joinRoom', { code: created.code, name: 'Extra' });
+  ok(!r.ok, 'room is full at 10 players plus the moderator');
+  eleventh.s.close();
+  await sleep(200);
+  r = await ps[0].emit('startGame');
+  ok(!r.ok, 'only the moderator can start');
+
+  const errors = [];
+  const guard = (fn) => (st) => Promise.resolve(fn(st)).catch((e) => errors.push(e.message));
+  let lastChange = Date.now();
+  let rounds = 0;
+  for (const c of ps) {
+    c.onState = guard(async (st) => {
+      checkVisibility(c, st);
+      if (st.phase === 'NIGHT') await botNight(c, st);
+      if (st.pending && st.pending.mustShoot && c.acted !== 'hunter' + st.round) {
+        c.acted = 'hunter' + st.round;
+        const live = st.players.filter((p) => p.alive && !p.isGM && p.num !== st.me.num && !p.exiled);
+        const rr = await c.emit('hunterShoot', { target: Math.random() < 0.7 ? pick(live).num : 0 });
+        if (!rr.ok && rr.error !== 'You have no shot to take.') throw new Error('hunter: ' + rr.error);
+      }
+      if (st.phase === 'VOTING' && st.voting && st.voting.canVote && st.voting.myVote === null && c.acted !== 'vote' + st.round) {
+        c.acted = 'vote' + st.round;
+        const live = st.players.filter((p) => p.alive && !p.isGM && p.num !== st.me.num && !p.exiled);
+        const rr = await c.emit('castVote', { target: Math.random() < 0.1 ? 0 : pick(live).num });
+        if (!rr.ok && rr.error !== 'Voting is not open.') throw new Error('vote: ' + rr.error); // not open = vote closed a moment earlier
+      }
+    });
+  }
+  let sawNightCall = false;
+  gm.onState = guard(async (st) => {
+    checkVisibility(gm, st);
+    lastChange = Date.now();
+    if (st.round > rounds) rounds = st.round;
+    if (st.phase === 'NIGHT' && st.night && st.night.step) sawNightCall = true;
+    if (['DAY', 'DISCUSSION', 'RESULT'].includes(st.phase) && !st.pending) { await sleep(60); await gm.emit('gmSkip'); }
+  });
+
+  r = await gm.emit('startGame');
+  ok(r.ok, 'moderator started the game');
+  const late = client('Late');
+  r = await late.emit('joinRoom', { code: created.code, name: 'Late' });
+  ok(!r.ok, 'code expired after start');
+  late.s.close();
+
+  const t0 = Date.now();
+  while (!(gm.state && gm.state.phase === 'ENDED')) {
+    if (errors.length) throw new Error(errors[0]);
+    if (Date.now() - t0 > 170000) throw new Error('game did not finish: ' + gm.state.phase + ' round ' + gm.state.round);
+    if (Date.now() - lastChange > 4000 && gm.state.phase === 'NIGHT') await gm.emit('gmSkip'); // unstick a night
+    await sleep(100);
+  }
+  if (errors.length) throw new Error(errors[0]);
+  const st = gm.state;
+  ok(sawNightCall, 'moderator called roles during the night');
+  ok(st.winner === 'village' || st.winner === 'wolves', `game ended in round ${st.round}: ${st.winner} wins${st.tannerWon ? ' (+Tanner)' : ''}`);
+  ok(st.players.every((p) => p.role), 'roles revealed at the end');
+  ok(st.gmNotes.length > 5, 'moderator log recorded ' + st.gmNotes.length + ' events');
+  [gm, ...ps].forEach((c) => c.s.close());
 }
 
 (async () => {
-  const cs = ['Ann', 'Bo', 'Cy', 'Di', 'Ed'].map(client);
-  const [host, ...rest] = cs;
-  const created = await host.emit('createRoom', { name: 'Ann', settings: {
-    maxPlayers: 6, roles: ['villager', 'werewolf', 'seer', 'doctor'], discussionTime: 15, votingTime: 10, nightTime: 20, anonymousVote: true } });
-  ok(created.ok && created.code, 'room created ' + created.code);
-
-  await host.emit('setLock', { locked: true });
-  let r = await rest[0].emit('joinRoom', { code: created.code, name: 'Bo' });
-  ok(!r.ok, 'locked room rejects joins (' + r.error + ')');
-  await host.emit('setLock', { locked: false });
-  for (const c of rest) { r = await c.emit('joinRoom', { code: created.code, name: c.name }); ok(r.ok, c.name + ' joined'); }
-
-  r = await host.emit('startGame');
-  ok(r.ok, 'game started');
-  const late = client('Late');
-  r = await late.emit('joinRoom', { code: created.code, name: 'Late' });
-  ok(!r.ok, 'code expired after start (' + r.error + ')');
-  late.s.close();
-
-  await waitFor(() => cs.every((c) => c.state && c.state.me.role), 'roles');
-  const roleOf = (role) => cs.find((c) => c.state.me.role === role);
-  const wolf = roleOf('werewolf'), seer = roleOf('seer'), doctor = roleOf('doctor');
-  ok(cs.filter((c) => c.state.me.role === 'werewolf').length === 1, 'one werewolf dealt');
-  ok(wolf.state.phase === 'NIGHT', 'night phase');
-
-  const victim = cs.find((c) => !['werewolf', 'seer', 'doctor'].includes(c.state.me.role));
-  ok((await wolf.emit('wolfVote', { target: victim.state.me.num })).ok, 'wolf votes');
-  ok((await seer.emit('seerCheck', { target: wolf.state.me.num })).ok, 'seer inspects wolf');
-  await waitFor(() => seer.state.night && seer.state.night.result, 'seer result');
-  ok(seer.state.night.result.isWolf === true, 'seer sees werewolf');
-  ok((await doctor.emit('doctorProtect', { target: doctor.state.me.num })).ok, 'doctor protects self');
-
-  await waitFor(() => host.state.phase === 'DAY', 'DAY');
-  ok(host.state.players.find((p) => p.num === victim.state.me.num).alive === false, 'victim died');
-  await waitFor(() => host.state.phase === 'DISCUSSION', 'DISCUSSION');
-  ok(true, 'moved to discussion');
-  const speaker = cs.find((c) => c.state.me.alive);
-  await speaker.emit('chat', { text: 'hello village' });
-  await waitFor(() => host.state.chat.some((m) => m.text === 'hello village'), 'chat');
-
-  await waitFor(() => host.state.phase === 'VOTING', 'VOTING', 40000);
-  const living = cs.filter((c) => c.state.me.alive);
-  for (const c of living) {
-    const target = c === wolf ? living.find((x) => x !== wolf).state.me.num : wolf.state.me.num;
-    ok((await c.emit('castVote', { target })).ok, c.name + ' voted');
-  }
-  await waitFor(() => host.state.phase === 'RESULT', 'RESULT');
-  const res = host.state.result;
-  ok(res.ballots.every((b) => /^Player \d+$/.test(b.voter)), 'anonymous ballots: ' + res.ballots.map((b) => b.voter).join(', '));
-  ok(res.eliminatedNum === wolf.state.me.num, 'wolf banished');
-  await waitFor(() => host.state.phase === 'ENDED', 'ENDED', 20000);
-  ok(host.state.winner === 'village', 'village wins');
-  ok(host.state.players.every((p) => p.role), 'roles revealed at end');
+  for (let i = 0; i < GAMES; i++) await playGame(i);
   console.log('\nAll checks passed.');
-  cs.forEach((c) => c.s.close());
   process.exit(0);
 })().catch((e) => { console.error(e.message); process.exit(1); });

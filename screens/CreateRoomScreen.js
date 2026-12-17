@@ -2,12 +2,15 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ROLES, ROLE_ORDER } from '@/shared/roles';
+import { ROLES } from '@/shared/roles';
+import { buildDeck } from '@/shared/deck';
 import { emit } from '@/lib/socket';
 import { saveSession, loadName } from '@/lib/session';
 import { fmtTime } from '@/lib/format';
 import Range from '@/components/common/Range';
 import Switch from '@/components/common/Switch';
+import RolePicker from '@/components/common/RolePicker';
+import BalanceMeter from '@/components/common/BalanceMeter';
 
 export default function CreateRoomScreen() {
   const router = useRouter();
@@ -34,16 +37,14 @@ export default function CreateRoomScreen() {
     setRoles((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]));
   };
 
-  const specials = roles.filter((r) => r !== 'villager' && r !== 'werewolf').length;
-  const wolves = Math.max(1, Math.floor(maxPlayers / 4));
+  const wolves = buildDeck(roles, maxPlayers).wolves || Math.max(1, Math.floor(maxPlayers / 4));
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     if (!name.trim()) return router.replace('/');
-    if (wolves + specials > maxPlayers) {
-      return setError(`${maxPlayers} players are too few for ${wolves} wolves plus ${specials} special roles. Raise the player limit or remove a role.`);
-    }
+    const check = buildDeck(roles, maxPlayers);
+    if (check.error) return setError(check.error + ' Raise the player limit or remove a role.');
     setBusy(true);
     const res = await emit('createRoom', {
       name: name.trim(),
@@ -67,34 +68,24 @@ export default function CreateRoomScreen() {
         <form onSubmit={submit}>
           <section className="card">
             <h2>Players</h2>
-            <p className="muted">Hosting as <b>{name}</b>. <Link href="/" style={{ textDecoration: 'underline' }}>Change name</Link></p>
-            <Range label="Maximum players" value={maxPlayers} min={4} max={10} onChange={setMaxPlayers} />
-            <p className="muted small">With {maxPlayers} players the pack has {wolves} {wolves === 1 ? 'wolf' : 'wolves'}. At least 4 players are needed to start.</p>
+            <p className="muted">Hosting as <b>{name}</b>. You start as the <b>🎙️ Game Moderator</b> (the narrator who does not play). You can hand the role to another player in the lobby.</p>
+            <Range label="Maximum players (not counting the moderator)" value={maxPlayers} min={4} max={10} onChange={setMaxPlayers} />
+            <p className="muted small">With {maxPlayers} players the pack has {wolves} {wolves === 1 ? 'werewolf' : 'werewolves'}. At least 4 players are needed to start.</p>
           </section>
 
           <section className="card">
             <h2>Roles</h2>
-            <p className="muted small">Villager, Werewolf and Seer are always in play. Each optional role appears once per game.</p>
-            <div className="roles">
-              {ROLE_ORDER.map((id) => {
-                const r = ROLES[id];
-                const on = roles.includes(id);
-                return (
-                  <label key={id} className={`role-opt${on ? ' on' : ''}${r.required ? ' locked' : ''}`}>
-                    <input type="checkbox" checked={on} disabled={r.required} onChange={() => toggleRole(id)} />
-                    <span className="em">{r.emoji}</span>
-                    <span><b>{r.name}</b>{r.required && <span className="muted small"> (required)</span>}<small>{r.desc}</small></span>
-                  </label>
-                );
-              })}
-            </div>
+            <p className="muted small">Villager, Werewolf and Seer are always in play. Each other role appears once per game. The number on each role is its impact on the village.</p>
+            <RolePicker roles={roles} onToggle={toggleRole} />
+            <div style={{ marginTop: 16 }}><BalanceMeter roles={roles} players={maxPlayers} /></div>
           </section>
 
           <section className="card">
             <h2>Timers and voting</h2>
             <Range label="Discussion time" value={discussionTime} min={15} max={120} step={15} onChange={setDiscussionTime} format={fmtTime} />
             <Range label="Voting time" value={votingTime} min={10} max={120} step={5} onChange={setVotingTime} format={fmtTime} />
-            <Range label="Night time" value={nightTime} min={15} max={60} step={5} onChange={setNightTime} format={fmtTime} />
+            <Range label="Night time per role call" value={nightTime} min={15} max={60} step={5} onChange={setNightTime} format={fmtTime} />
+            <p className="muted small">At night the Game Moderator calls each role in turn, and each gets this long to act.</p>
             <Switch title="Anonymous vote" hint="The voting result lists voters as Player 1, Player 2… instead of their names." checked={anonymousVote} onChange={setAnonymousVote} />
             <Switch title="Reveal roles on death" hint="Show a player’s role when they are killed or banished." checked={revealRoles} onChange={setRevealRoles} />
           </section>

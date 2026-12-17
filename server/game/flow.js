@@ -1,105 +1,200 @@
-// Game flow: phases, night resolution, deaths, voting and win conditions.
-const crypto = require('crypto');
-const { ROLES } = require('../../shared/roles');
+// Game flow: phases, the moderator-called night, deaths, voting and win conditions.
+const { ROLES, CALL_ORDER } = require('../../shared/roles');
+const { buildDeck } = require('../../shared/deck');
 const { MIN_PLAYERS, DAY_MS, RESULT_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
-const { codes, fail, now, shuffle, byId, byNum, alivePlayers, log, setPhase } = require('./store');
+const {
+  codes, fail, now, shuffle, byId, byNum, playing, alivePlayers, log, gmLog, setPhase, freshRoleState,
+} = require('./store');
 
+const roleName = (id) => ROLES[id].name;
+const names = (list) => list.map((p) => p.name).join(', ');
+
+/* ---------- start ---------- */
 function startGame(room, me) {
-  if (me.id !== room.hostId) fail('Only the host can start the game.');
+  if (me.id !== room.gmId) fail('Only the Game Moderator can start the game.');
   if (room.phase !== 'LOBBY') fail('The game has already started.');
-  const N = room.players.length;
-  if (N < MIN_PLAYERS) fail(`You need at least ${MIN_PLAYERS} players to start.`);
-  const wolves = Math.max(1, Math.floor(N / 4));
-  const specials = room.settings.roles.filter((r) => r !== 'villager' && r !== 'werewolf');
-  if (wolves + specials.length > N) {
-    fail(`Too many roles for ${N} players (${wolves} wolves + ${specials.length} special roles). Invite more players or recreate the room with fewer roles.`);
+  const players = playing(room);
+  if (players.length < MIN_PLAYERS) {
+    fail(`You need at least ${MIN_PLAYERS} players to start (the Game Moderator does not count).`);
   }
-  const deck = shuffle([
-    ...Array(wolves).fill('werewolf'), ...specials,
-    ...Array(N - wolves - specials.length).fill('villager'),
-  ]);
-  room.players.forEach((p, i) => {
-    p.role = deck[i]; p.alive = true; p.lastProtected = null; p.hunterShot = false; p.seerLog = [];
-    p.potions = p.role === 'witch' ? { heal: true, poison: true } : null;
-  });
+  const d = buildDeck(room.settings.roles, players.length);
+  if (d.error) fail(d.error);
+  shuffle(d.deck);
+  players.forEach((p, i) => { Object.assign(p, freshRoleState()); p.role = d.deck[i]; });
+  Object.assign(room, { exiled: null, muted: null, wolvesBlocked: false, tannerWon: false, pendingWinner: null });
+
   room.started = true;
   room.locked = true;
   codes.delete(room.code); // room code and invite link expire the moment the game starts
   room.round = 0;
   log(room, 'The game begins. The room code and invite link have expired.', 'sys');
+  gmLog(room, `Roles dealt: ${players.map((p) => `${p.name} = ${roleName(p.role)}`).join(', ')}.`);
   enterNight(room);
 }
 
+/* ---------- night: the moderator calls each role in order ---------- */
 function enterNight(room) {
   room.round++;
   room.result = null;
   room.votes = null;
   room.voteOrder = [];
+  room.exiled = null; // day effects (pox, silence) end when night falls
+  room.muted = null;
+  const wolvesBlocked = room.wolvesBlocked;
+  room.wolvesBlocked = false;
   room.night = {
-    wolfVotes: {}, wolfTarget: null, wolfLocked: false,
-    seerDone: false, seerResult: null, doctorTarget: null, doctorDone: false,
-    witchHeal: false, witchPoison: null, witchDone: false,
+    order: CALL_ORDER.filter((r) => r !== 'cupid' || room.round === 1),
+    idx: -1, step: null, done: {},
+    wolvesBlocked, wolfVotes: {}, wolfTarget: null, wolfLocked: false,
+    cupidPair: null, priestTarget: null, bodyguardTarget: null, witchAction: null,
+    seerResult: null, sorcererResult: null, muteTarget: null, hagTarget: null,
   };
-  setPhase(room, 'NIGHT', room.settings.nightTime * 1000);
+  setPhase(room, 'NIGHT', null);
   log(room, `Night ${room.round} falls. The village closes its eyes.`, 'night');
+  gmLog(room, `Night ${room.round} begins. Calling roles in order.`);
+  nextStep(room);
 }
 
-function nightComplete(room) {
-  const n = room.night;
-  if (!n.wolfLocked) return false;
-  const has = (r) => room.players.some((p) => p.alive && p.role === r);
-  if (has('seer') && !n.seerDone) return false;
-  if (has('doctor') && !n.doctorDone) return false;
-  const witch = room.players.find((p) => p.alive && p.role === 'witch');
-  if (witch && (witch.potions.heal || witch.potions.poison) && !n.witchDone) return false;
+const holders = (room, role) => alivePlayers(room).filter((p) => p.role === role);
+
+function stepActive(room, step) {
+  const h = holders(room, step);
+  if (!h.length) return false;
+  if (step === 'priest') return !h[0].blessingUsed;
+  if (step === 'witch') return !h[0].abilityUsed;
   return true;
 }
-const afterNightAction = (room) => { if (nightComplete(room)) resolveNight(room); };
 
-function lockWolves(room) {
+function nextStep(room) {
   const n = room.night;
-  const wolves = room.players.filter((p) => p.alive && p.role === 'werewolf');
-  const tally = {};
-  wolves.forEach((w) => { const t = n.wolfVotes[w.id]; if (t) tally[t] = (tally[t] || 0) + 1; });
-  const entries = Object.entries(tally);
-  if (entries.length) {
-    const max = Math.max(...entries.map(([, c]) => c));
-    const top = entries.filter(([, c]) => c === max).map(([t]) => Number(t));
-    n.wolfTarget = top[crypto.randomInt(top.length)];
+  for (;;) {
+    n.idx++;
+    if (n.idx >= n.order.length) return resolveNight(room);
+    const step = n.order[n.idx];
+    if (!stepActive(room, step)) continue;
+    if (step === 'werewolf' && n.wolvesBlocked) {
+      n.wolfLocked = true;
+      gmLog(room, 'The werewolves ate the Diseased last night, so they cannot hunt tonight.');
+      continue;
+    }
+    n.step = step;
+    room.phaseStart = now();
+    room.endsAt = now() + room.settings.nightTime * 1000;
+    gmLog(room, `${ROLES[step].emoji} Calling the ${roleName(step)} (${names(holders(room, step))}).`);
+    return undefined;
   }
-  n.wolfLocked = true;
+}
+
+// Called when a role has used (or passed) its ability.
+function finishStep(room, step) {
+  if (room.night && room.night.step === step) {
+    room.night.done[step] = true;
+    nextStep(room);
+  }
+}
+
+// Called when the moderator skips or the step timer runs out.
+function endStep(room) {
+  const n = room.night;
+  const step = n.step;
+  if (step && !n.done[step]) {
+    if (step === 'werewolf' && !n.wolfLocked) {
+      n.wolfLocked = true;
+      n.wolfTarget = null;
+      gmLog(room, 'The werewolves did not agree on a target in time, so nobody is attacked.');
+    } else {
+      gmLog(room, `${ROLES[step].emoji} The ${roleName(step)} did not act.`);
+    }
+  }
+  nextStep(room);
 }
 
 function resolveNight(room) {
   const n = room.night;
-  if (!n.wolfLocked) lockWolves(room);
-  const doctor = room.players.find((p) => p.role === 'doctor');
-  if (doctor) doctor.lastProtected = n.doctorTarget;
+  n.step = null;
+  const shielded = (p) => n.bodyguardTarget === p.num;
+  const deaths = [];
+  const add = (p) => { if (p && p.alive && !deaths.includes(p)) deaths.push(p); };
 
-  const target = n.wolfTarget;
-  const saved = target && (n.doctorTarget === target || n.witchHeal);
-  const deaths = new Set();
-  if (target && !saved) deaths.add(target);
-  if (n.witchPoison) deaths.add(n.witchPoison);
+  // Tough Guy: dies the night after the wolves wounded him.
+  room.players.filter((p) => p.alive && p.doomed).forEach((p) => {
+    p.doomed = false;
+    if (shielded(p)) gmLog(room, `The Bodyguard saved the wounded ${p.name} (Tough Guy).`);
+    else { gmLog(room, `${p.name} (Tough Guy) succumbs to last night's wounds.`); add(p); }
+  });
 
-  room.night = null;
+  let diseased = null;
+  const target = n.wolfTarget ? byNum(room, n.wolfTarget) : null;
+  if (target && target.alive) {
+    if (n.witchAction && n.witchAction.type === 'heal') gmLog(room, `The Witch healed ${target.name}.`);
+    else if (shielded(target)) gmLog(room, `The Bodyguard protected ${target.name} from the wolves.`);
+    else if (target.role === 'toughguy') {
+      target.doomed = true;
+      gmLog(room, `${target.name} (Tough Guy) was wounded. They die tomorrow night; nobody is told tonight.`);
+    } else {
+      add(target);
+      if (target.role === 'diseased') diseased = target;
+    }
+  } else gmLog(room, 'The werewolves attacked nobody.');
+
+  if (n.witchAction && n.witchAction.type === 'poison') {
+    const t = byNum(room, n.witchAction.target);
+    if (t && shielded(t)) gmLog(room, `The Bodyguard protected ${t.name} from the Witch's poison.`);
+    else add(t);
+  }
+
+  room.muted = n.muteTarget || null;
+  room.exiled = n.hagTarget || null;
   setPhase(room, 'DAY', DAY_MS);
-  const victims = [...deaths].map((num) => byNum(room, num));
-  if (!victims.length) log(room, 'The sun rises. Nobody died last night.', 'dawn');
-  else log(room, 'The sun rises over a shaken village.', 'dawn');
-  killPlayers(room, victims, 'night');
+  log(room, deaths.length ? 'The sun rises over a shaken village.' : 'The sun rises. Nobody died last night.', 'dawn');
+  if (room.muted) log(room, `${byNum(room, room.muted).name} has been silenced for the day.`, 'dawn');
+  if (room.exiled) log(room, `${byNum(room, room.exiled).name} is struck by a pox and stays away from the village today.`, 'dawn');
+
+  killPlayers(room, deaths, 'night');
+  if (diseased && !diseased.alive) {
+    room.wolvesBlocked = true;
+    gmLog(room, `${diseased.name} (Diseased) was eaten: the werewolves cannot hunt next night.`);
+  }
 }
 
+/* ---------- deaths ---------- */
 function killPlayers(room, victims, cause) {
   const verbs = {
-    night: 'was killed in the night', vote: 'was banished by the village', hunter: 'was shot by the Hunter',
+    night: 'was killed in the night', vote: 'was banished by the village',
+    hunter: 'was shot by the Hunter', soulmate: 'died of a broken heart',
   };
-  for (const v of victims) {
+  const queue = victims.map((p) => ({ p, cause }));
+  const died = [];
+  while (queue.length) {
+    const { p: v, cause: c } = queue.shift();
+    if (!v.alive) continue;
+    if (v.blessed) { // the Priest's holy power stops the next attempt to kill this player
+      v.blessed = false;
+      gmLog(room, `The holy blessing protected ${v.name} and is now used up.`);
+      if (c === 'vote') {
+        log(room, `A holy light shields ${v.name}. The banishment fails.`, 'vote');
+        room.result.saved = { num: v.num, by: 'blessing' };
+      }
+      continue;
+    }
+    if (c === 'vote' && v.role === 'prince' && !v.princeRevealed) {
+      v.princeRevealed = true;
+      log(room, `${v.name} is revealed as the Prince and cannot be banished!`, 'vote');
+      room.result.saved = { num: v.num, by: 'prince' };
+      continue;
+    }
     v.alive = false;
-    const reveal = room.settings.revealRoles ? ` They were the ${ROLES[v.role].name}.` : '';
-    log(room, `${v.name} ${verbs[cause]}.${reveal}`, 'death');
+    died.push(v);
+    const reveal = room.settings.revealRoles ? ` They were the ${roleName(v.role)}.` : '';
+    log(room, `${v.name} ${verbs[c]}.${reveal}`, 'death');
+    if (v.role === 'tanner') { room.tannerWon = true; gmLog(room, `${v.name} (Tanner) was killed and wins.`); }
+    if (v.soulmate && c !== 'vote') { // banishment does not break the bond
+      const mate = byNum(room, v.soulmate);
+      if (mate && mate.alive) queue.push({ p: mate, cause: 'soulmate' });
+    }
   }
-  const hunter = victims.find((v) => v.role === 'hunter' && !v.hunterShot);
+
+  const hunter = died.find((v) => v.role === 'hunter' && !v.hunterShot);
   if (hunter) {
     hunter.hunterShot = true;
     room.pending = { type: 'hunter', playerId: hunter.id, num: hunter.num, endsAt: now() + HUNTER_MS };
@@ -111,10 +206,11 @@ function killPlayers(room, victims, cause) {
 }
 
 function finishDeaths(room) {
-  const wolves = room.players.filter((p) => p.alive && p.role === 'werewolf').length;
-  const others = alivePlayers(room).length - wolves;
+  const live = alivePlayers(room);
+  const wolves = live.filter((p) => p.role === 'werewolf').length;
+  const wolfSide = wolves + live.filter((p) => p.role === 'sorcerer').length;
   if (wolves === 0) room.pendingWinner = 'village';
-  else if (wolves >= others) room.pendingWinner = 'wolves';
+  else if (wolfSide >= live.length - wolfSide) room.pendingWinner = 'wolves';
 }
 
 function endGame(room, winner) {
@@ -122,12 +218,17 @@ function endGame(room, winner) {
   room.pending = null;
   setPhase(room, 'ENDED', null);
   log(room, winner === 'village' ? 'The village has driven out every werewolf. Village wins!' : 'The werewolves have overrun the village. Wolves win!', 'end');
+  if (room.tannerWon) log(room, 'The Tanner got what they wanted and wins as well!', 'end');
 }
 
+/* ---------- day ---------- */
 function enterDiscussion(room) {
   setPhase(room, 'DISCUSSION', room.settings.discussionTime * 1000);
   log(room, 'Discussion begins. Who is lying?', 'sys');
 }
+
+// Living players who may vote (anyone under the Old Hag's pox is away today).
+const voters = (room) => alivePlayers(room).filter((p) => p.num !== room.exiled);
 
 function enterVoting(room) {
   room.votes = {};
@@ -139,13 +240,13 @@ function enterVoting(room) {
 function resolveVoting(room) {
   const anon = room.settings.anonymousVote;
   const order = [...room.voteOrder];
-  alivePlayers(room).forEach((p) => { if (!order.includes(p.id)) order.push(p.id); });
+  voters(room).forEach((p) => { if (!order.includes(p.id)) order.push(p.id); });
   const counts = {};
   const ballots = order.map((pid, i) => {
     const voter = byId(room, pid);
     const raw = room.votes[pid];
     const target = raw ? byNum(room, raw) : null;
-    if (target) counts[target.num] = (counts[target.num] || 0) + 1;
+    if (target) counts[target.num] = (counts[target.num] || 0) + (voter.role === 'mayor' ? 2 : 1); // Mayor counts twice
     return {
       voter: anon ? `Player ${i + 1}` : voter.name,
       target: target ? target.name : null,
@@ -159,7 +260,7 @@ function resolveVoting(room) {
   const eliminated = tally.length && !tie ? byNum(room, tally[0].num) : null;
 
   setPhase(room, 'RESULT', RESULT_MS);
-  room.result = { ballots, tally, eliminatedNum: eliminated ? eliminated.num : null, tie, anonymous: anon };
+  room.result = { ballots, tally, eliminatedNum: eliminated ? eliminated.num : null, tie, anonymous: anon, saved: null };
   room.votes = null;
   if (eliminated) killPlayers(room, [eliminated], 'vote');
   else {
@@ -176,10 +277,11 @@ function hunterTimeout(room) {
   finishDeaths(room);
 }
 
+// Moves on when a timer runs out or the moderator skips.
 function advance(room) {
   if (room.pendingWinner) return endGame(room, room.pendingWinner);
   switch (room.phase) {
-    case 'NIGHT': return resolveNight(room);
+    case 'NIGHT': return endStep(room);
     case 'DAY': return enterDiscussion(room);
     case 'DISCUSSION': return enterVoting(room);
     case 'VOTING': return resolveVoting(room);
@@ -188,4 +290,6 @@ function advance(room) {
   }
 }
 
-module.exports = { startGame, afterNightAction, lockWolves, resolveVoting, killPlayers, hunterTimeout, advance };
+module.exports = {
+  startGame, enterNight, finishStep, resolveVoting, killPlayers, finishDeaths, hunterTimeout, advance, voters,
+};

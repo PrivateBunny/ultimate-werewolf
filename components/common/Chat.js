@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 export function chatChannel(state) {
   const { phase, me } = state;
+  if (me.isGM) return { can: true, label: 'Narrator', hint: 'Narrate to everyone (all players hear you)' };
   if (phase === 'LOBBY' || phase === 'ENDED') return { can: true, label: 'Village chat', hint: 'Say something to the village' };
   if (!me.alive) return { can: true, label: 'Spirit chat', hint: 'Only the dead can hear you' };
   if (phase === 'NIGHT') {
@@ -11,6 +12,8 @@ export function chatChannel(state) {
       : { can: false, label: 'Village chat', hint: 'Everyone is asleep' };
   }
   if (phase === 'VOTING') return { can: false, label: 'Village chat', hint: 'Chat is closed while voting' };
+  if (me.exiled) return { can: false, label: 'Village chat', hint: 'You are away from the village today' };
+  if (me.muted) return { can: false, label: 'Village chat', hint: 'You have been silenced for the day' };
   return { can: true, label: 'Village chat', hint: 'Say something to the village' };
 }
 
@@ -35,7 +38,7 @@ export default function Chat({ state, act }) {
         {state.chat.length === 0 && <p className="muted small">No messages yet.</p>}
         {state.chat.map((m) => (
           <div key={m.id} className={`msg ${m.channel}`}>
-            <b>{m.channel === 'wolves' ? '🐺 ' : m.channel === 'dead' ? '💀 ' : ''}{m.name}</b>{m.text}
+            <b>{m.channel === 'wolves' ? '🐺 ' : m.channel === 'dead' ? '💀 ' : m.channel === 'gm' ? '🎙️ ' : ''}{m.name}</b>{m.text}
           </div>
         ))}
       </div>
