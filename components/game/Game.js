@@ -19,7 +19,7 @@ const WIN_TEXT = {
   moderator: 'You do not play. Narrate, keep the game moving, and watch every secret unfold.',
 };
 
-export default function Game({ state, now, act, onLeave }) {
+export default function Game({ state, now, act, onLeave, onBackHome }) {
   const { me, phase } = state;
   const [showRole, setShowRole] = useState(state.round === 1 && phase === 'NIGHT');
   const P = PHASES[phase];
@@ -61,8 +61,16 @@ export default function Game({ state, now, act, onLeave }) {
       <div className="winner">
         <h2>{state.winner === 'village' ? 'The village wins' : 'The werewolves win'}</h2>
         {state.tannerWon && <p className="announce">🪢 The Tanner was killed and wins too!</p>}
-        <p className="muted">Everyone’s roles are revealed in the player list. The room code has expired, so create a new room to play again.</p>
-        <button className="btn big" onClick={onLeave}>Back to home</button>
+        <p className="muted">Everyone’s roles are revealed in the player list. Choose what to do next.</p>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <button className="btn big" onClick={() => act('returnToLobby')}>Return to Lobby</button>
+          <button className="btn ghost big" onClick={onBackHome}>Back to home</button>
+        </div>
+        <p className="muted small" style={{ marginTop: 12 }}>
+          {state.me.isGM
+            ? 'As the host, going home ends the session and removes everyone still in the room.'
+            : 'Going home removes you from the room, but you can come back from the home page until the host ends the session or a new game starts.'}
+        </p>
       </div>
     );
   }

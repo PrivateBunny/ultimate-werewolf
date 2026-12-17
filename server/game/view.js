@@ -1,7 +1,7 @@
 // Builds the per-player state sent to each client (players only receive what they may know).
 // The Game Moderator receives every role, the secret night log and a status board.
 const { ROLES } = require('../../shared/roles');
-const { ctx, now, byId, byNum, alivePlayers, playing } = require('./store');
+const { ctx, codes, now, byId, byNum, alivePlayers, playing, inLobby } = require('./store');
 const { voters } = require('./flow');
 
 const nameOf = (room, num) => { const p = byNum(room, num); return p ? p.name : null; };
@@ -71,7 +71,32 @@ function gmIntel(room) {
   }).filter((x) => x.tags.length);
 }
 
+// The lobby screen: before the first game, and after a game for players who pressed "Return to Lobby".
+// Nothing about the previous game (roles, logs) is included.
+function lobbyView(room, me) {
+  const gm = me.id === room.gmId;
+  return {
+    serverNow: now(),
+    code: codes.get(room.code) === room.id ? room.code : null, // null until the host reopens the room after a game
+    locked: room.locked,
+    settings: room.settings,
+    rematch: room.started, // true when this lobby follows a finished game
+    phase: 'LOBBY', round: 0, phaseStart: room.phaseStart, endsAt: null, winner: null, tannerWon: false,
+    me: {
+      num: me.num, name: me.name, role: gm ? 'moderator' : null, alive: true, isGM: gm,
+      visions: [], soulmate: null, exiled: false, muted: false,
+    },
+    players: room.players.map((p) => ({
+      num: p.num, name: p.name, alive: true, connected: p.connected, role: p.id === room.gmId ? 'moderator' : null,
+      isGM: p.id === room.gmId, exiled: false, muted: false, inLobby: inLobby(room, p),
+    })),
+    chat: room.chat.filter((m) => m.channel === 'public' || m.channel === 'gm'),
+    log: [], night: null, voting: null, result: null, pending: null, gmNotes: null, intel: null, alive: 0,
+  };
+}
+
 function view(room, me) {
+  if (inLobby(room, me)) return lobbyView(room, me);
   const ended = room.phase === 'ENDED';
   const gm = me.id === room.gmId;
   const myRole = gm ? 'moderator' : me.role;

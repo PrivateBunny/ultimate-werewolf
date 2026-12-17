@@ -4,6 +4,7 @@ const { buildDeck } = require('../../shared/deck');
 const { MIN_PLAYERS, DAY_MS, RESULT_MS, NIGHT_END_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
 const {
   codes, fail, now, shuffle, byId, byNum, playing, alivePlayers, log, gmLog, setPhase, freshRoleState,
+  inLobby, parkPlayer,
 } = require('./store');
 
 const roleName = (id) => ROLES[id].name;
@@ -12,20 +13,32 @@ const names = (list) => list.map((p) => p.name).join(', ');
 /* ---------- start ---------- */
 function startGame(room, me) {
   if (me.id !== room.gmId) fail('Only the Game Moderator can start the game.');
-  if (room.phase !== 'LOBBY') fail('The game has already started.');
-  const players = playing(room);
+  if (!inLobby(room, me)) fail(room.phase === 'ENDED' ? 'Return to the lobby first.' : 'The game has already started.');
+  // After a game, only players who pressed "Return to Lobby" take part in the next one.
+  const players = playing(room).filter((p) => room.phase === 'LOBBY' || p.back);
   if (players.length < MIN_PLAYERS) {
     fail(`You need at least ${MIN_PLAYERS} players to start (the Game Moderator does not count).`);
   }
   const d = buildDeck(room.settings.roles, players.length);
   if (d.error) fail(d.error);
+
+  // Players still reading the results are left out. They can rejoin when this game is over.
+  playing(room).filter((p) => !players.includes(p)).forEach((p) => {
+    parkPlayer(room, p, 'A new game has started without you. You can rejoin the room when it ends.');
+  });
+
+  // Fresh start: forget everything about the previous game.
+  Object.assign(room, {
+    log: [], gmNotes: [], result: null, winner: null, pending: null, night: null, votes: null, voteOrder: [],
+    exiled: null, muted: null, wolvesBlocked: false, tannerWon: false, pendingWinner: null,
+    chat: room.chat.filter((m) => m.channel === 'public' || m.channel === 'gm'), // old wolf / spirit chats stay hidden
+  });
   shuffle(d.deck);
   players.forEach((p, i) => { Object.assign(p, freshRoleState()); p.role = d.deck[i]; });
-  Object.assign(room, { exiled: null, muted: null, wolvesBlocked: false, tannerWon: false, pendingWinner: null });
 
   room.started = true;
   room.locked = true;
-  codes.delete(room.code); // room code and invite link expire the moment the game starts
+  if (codes.get(room.code) === room.id) codes.delete(room.code); // room code and invite link expire the moment the game starts
   room.round = 0;
   log(room, 'The game begins. The room code and invite link have expired.', 'sys');
   gmLog(room, `Roles dealt: ${players.map((p) => `${p.name} = ${roleName(p.role)}`).join(', ')}.`);
@@ -227,6 +240,7 @@ function finishDeaths(room) {
 function endGame(room, winner) {
   room.winner = winner;
   room.pending = null;
+  room.players.forEach((p) => { p.back = false; }); // everyone starts on the results screen
   setPhase(room, 'ENDED', null);
   log(room, winner === 'village' ? 'The village has driven out every werewolf. Village wins!' : 'The werewolves have overrun the village. Wolves win!', 'end');
   if (room.tannerWon) log(room, 'The Tanner got what they wanted and wins as well!', 'end');

@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { loadName, loadSession } from '@/lib/session';
+import { loadName, loadSession, clearSession } from '@/lib/session';
+import { emit } from '@/lib/socket';
 
 export default function PlayScreen() {
   const router = useRouter();
@@ -10,6 +11,7 @@ export default function PlayScreen() {
   const [code, setCode] = useState('');
   const [session, setSession] = useState(null);
   const [error, setError] = useState('');
+  const [toast, setToast] = useState('');
 
   useEffect(() => {
     const saved = loadName();
@@ -22,6 +24,20 @@ export default function PlayScreen() {
     e.preventDefault();
     if (code.trim().length < 4) return setError('Enter the room code from your host.');
     router.push(`/room/${code.trim().toUpperCase()}`);
+  };
+
+  // Ask the server first: the game may still be running (then we show a notice instead of opening the room).
+  const returnToGame = async () => {
+    const r = await emit('rejoin', { roomId: session.roomId, playerId: session.playerId });
+    if (r.ok) return router.push(`/room/${session.code}`);
+    if (r.error === 'Game still on going.') {
+      setToast(r.error);
+      setTimeout(() => setToast(''), 3200);
+      return;
+    }
+    clearSession(); setSession(null); // the session was ended by the host
+    setToast('That session has ended.');
+    setTimeout(() => setToast(''), 3200);
   };
 
   if (!name) return <div className="theme" data-phase="LOBBY" />;
@@ -42,8 +58,8 @@ export default function PlayScreen() {
 
         {session && (
           <div className="card resume" style={{ marginTop: 14 }}>
-            <span>You have a game in progress (room {session.code}).</span>
-            <Link className="btn" href={`/room/${session.code}`}>Return to game</Link>
+            <span>You are still part of room {session.code}.</span>
+            <button className="btn" onClick={returnToGame}>Return to game</button>
           </div>
         )}
 
@@ -67,6 +83,7 @@ export default function PlayScreen() {
           </section>
         </div>
       </main>
+      {toast && <div className="toast" role="alert">{toast}</div>}
     </div>
   );
 }

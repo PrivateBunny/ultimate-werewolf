@@ -6,6 +6,7 @@ const { startGame, advance, hunterTimeout } = require('./flow');
 const { actions } = require('./actions');
 const {
   rooms, codes, ctx, UserError, fail, now, uid, cleanName, genCode, byId, byNum, addPlayer, deleteRoom,
+  inLobby, lobbyMembers, parkPlayer,
 } = require('./store');
 
 let io = null;
@@ -77,7 +78,7 @@ function attach(ioServer) {
         id: uid(), code: genCode(), gmId: null, gmNotes: [], exiled: null, muted: null, wolvesBlocked: false, tannerWon: false, settings: sanitizeSettings(settings), locked: false,
         started: false, phase: 'LOBBY', round: 0, phaseStart: now(), endsAt: null, players: [], nextNum: 1,
         chat: [], log: [], night: null, votes: null, voteOrder: [], result: null, pending: null,
-        pendingWinner: null, winner: null, lastActive: now(),
+        pendingWinner: null, winner: null, lastActive: now(), leftPlayers: new Map(), // players who went home but may rejoin
       };
       const p = addPlayer(room, nm, socket.id);
       room.gmId = p.id;
@@ -105,8 +106,22 @@ function attach(ioServer) {
 
     on('rejoin', ({ roomId, playerId }) => {
       const room = rooms.get(roomId);
-      const p = room && byId(room, playerId);
-      if (!p) fail('Your session has expired.');
+      if (!room) fail('Your session has expired.');
+      let p = byId(room, playerId);
+      if (!p) {
+        // A player who pressed "Back to home" can return while the session is open and no game is running.
+        const parked = room.leftPlayers.get(playerId);
+        if (!parked) fail('Your session has expired.');
+        if (room.phase !== 'ENDED' && room.phase !== 'LOBBY') fail('Game still on going.');
+        if (room.players.length >= room.settings.maxPlayers + 1) fail('This room is full.');
+        p = parked;
+        room.leftPlayers.delete(playerId);
+        const base = p.name;
+        let i = 2;
+        while (room.players.some((x) => x.name.toLowerCase() === p.name.toLowerCase())) p.name = `${base} (${i++})`;
+        p.back = true; // coming back means they want the lobby
+        room.players.push(p);
+      }
       bind(room, p);
       broadcast(room);
       return { ok: true };
@@ -115,7 +130,7 @@ function attach(ioServer) {
     on('setLock', ({ locked }) => {
       const { room, player } = ctx();
       if (player.id !== room.gmId) fail('Only the Game Moderator can lock the room.');
-      if (room.phase !== 'LOBBY') fail('The game has already started.');
+      if (!inLobby(room, player)) fail('The game has already started.');
       room.locked = !!locked;
       broadcast(room);
     });
@@ -124,9 +139,9 @@ function attach(ioServer) {
     on('updateSettings', ({ settings }) => {
       const { room, player } = ctx();
       if (player.id !== room.gmId) fail('Only the Game Moderator can change the settings.');
-      if (room.phase !== 'LOBBY') fail('Settings are locked once the game has started.');
+      if (!inLobby(room, player)) fail('Settings are locked once the game has started.');
       const next = sanitizeSettings(settings);
-      const seated = room.players.filter((p) => p.id !== room.gmId).length;
+      const seated = lobbyMembers(room).length;
       if (next.maxPlayers < seated) {
         fail(`${seated} players have already joined. Set the limit to ${seated} or more, or remove players first.`);
       }
@@ -139,7 +154,7 @@ function attach(ioServer) {
     on('kick', ({ num }) => {
       const { room, player } = ctx();
       if (player.id !== room.gmId) fail('Only the Game Moderator can remove players.');
-      if (room.phase !== 'LOBBY') fail('You can only remove players in the lobby.');
+      if (!inLobby(room, player)) fail('You can only remove players in the lobby.');
       const t = byNum(room, Number(num));
       if (!t || t.id === player.id) fail('Pick another player.');
       removePlayer(room, t, true);
@@ -148,9 +163,10 @@ function attach(ioServer) {
     on('transferGM', ({ num }) => {
       const { room, player } = ctx();
       if (player.id !== room.gmId) fail('Only the Game Moderator can hand over the role.');
-      if (room.phase !== 'LOBBY') fail('The role can only be transferred in the lobby.');
+      if (!inLobby(room, player)) fail('The role can only be transferred in the lobby.');
       const t = byNum(room, Number(num));
       if (!t || t.id === player.id) fail('Pick another player.');
+      if (!inLobby(room, t)) fail(`${t.name} is still reading the results and has not returned to the lobby yet.`);
       room.gmId = t.id;
       broadcast(room);
     });
@@ -158,6 +174,38 @@ function attach(ioServer) {
     on('startGame', () => {
       const { room, player } = ctx();
       startGame(room, player);
+      broadcast(room);
+    });
+
+    // After a game: this player goes back to the lobby. When the host (Game Moderator) does it, the
+    // room reopens: the room code and invite link work again for new and returning players.
+    on('returnToLobby', () => {
+      const { room, player } = ctx();
+      if (room.phase !== 'ENDED') fail('Game still on going.');
+      player.back = true;
+      if (player.id === room.gmId && codes.get(room.code) !== room.id) {
+        if (codes.has(room.code)) room.code = genCode(); // the old code was taken by another room meanwhile
+        codes.set(room.code, room.id);
+        room.locked = false;
+      }
+      broadcast(room);
+    });
+
+    // After a game: "Back to home". The host ends the session for everyone; anyone else just leaves
+    // the room, and can come back until the session is ended or a new game starts.
+    on('leaveSession', () => {
+      const { room, player } = ctx();
+      if (room.phase !== 'ENDED') fail('Game still on going.');
+      socket.data.roomId = null;
+      socket.data.playerId = null;
+      if (player.id === room.gmId) {
+        room.players.filter((p) => p.id !== player.id && p.connected && p.socketId).forEach((p) => {
+          io.to(p.socketId).emit('sessionEnded', { message: 'The host ended the session.' });
+        });
+        deleteRoom(room);
+        return;
+      }
+      parkPlayer(room, player);
       broadcast(room);
     });
 

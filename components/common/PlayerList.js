@@ -17,10 +17,11 @@ export default function PlayerList({ state, act, isLobby }) {
       {inGame && !p.isGM && !p.alive && !p.role && <span className="chip">💀</span>}
       {p.exiled && <span className="chip" title="Struck by the Old Hag's pox">🏚️ Away</span>}
       {p.muted && <span className="chip" title="Silenced by the Spellcaster">🤐 Silenced</span>}
+      {!p.isGM && p.inLobby === false && <span className="chip" title="Has not returned to the lobby yet">📖 Reading results</span>}
       <span className={`dot${p.connected ? '' : ' off'}`} title={p.connected ? 'Online' : 'Offline'} />
       {isLobby && amGM && !p.isGM && (
         <>
-          <button className="btn ghost small" onClick={() => act('transferGM', { num: p.num })} title="Hand over the Game Moderator role">Make moderator</button>
+          <button className="btn ghost small" disabled={p.inLobby === false} onClick={() => act('transferGM', { num: p.num })} title="Hand over the Game Moderator role">Make moderator</button>
           <button className="btn ghost small" onClick={() => act('kick', { num: p.num })}>Remove</button>
         </>
       )}

@@ -67,7 +67,7 @@ function addPlayer(room, name, socketId) {
   while (taken(name)) name = `${base} (${i++})`;
   const p = {
     id: uid(), num: room.nextNum++, name, socketId, connected: true, alive: true, role: null,
-    dcTimer: null, lastChat: 0, ...freshRoleState(),
+    dcTimer: null, lastChat: 0, back: true, ...freshRoleState(),
   };
   room.players.push(p);
   return p;
@@ -81,11 +81,28 @@ function setPhase(room, phase, ms) {
 
 
 function deleteRoom(room) {
-  codes.delete(room.code);
+  if (codes.get(room.code) === room.id) codes.delete(room.code); // never drop another room's code
   rooms.delete(room.id);
+}
+
+// A room is "in lobby mode" for a player before the first game, and after a game ends once that
+// player has pressed "Return to Lobby" (`back`). Players who have not are still on the results screen.
+const inLobby = (room, p) => room.phase === 'LOBBY' || (room.phase === 'ENDED' && !!p.back);
+const lobbyMembers = (room) => room.players.filter((p) => p.id !== room.gmId && inLobby(room, p));
+
+// Takes a player out of the room but remembers them, so they can rejoin the session later
+// (while it is still open and no game is running). `message` is sent to them if they are online.
+function parkPlayer(room, p, message) {
+  clearTimeout(p.dcTimer);
+  room.players = room.players.filter((x) => x.id !== p.id);
+  room.leftPlayers.set(p.id, p);
+  if (message && p.socketId) ctx.io.to(p.socketId).emit('kicked', { message, keepSession: true });
+  p.socketId = null;
+  p.connected = false;
 }
 
 module.exports = {
   rooms, codes, ctx, UserError, fail, now, uid, clamp, cleanName, genCode, shuffle,
   byId, byNum, aliveByNum, alivePlayers, playing, log, gmLog, addPlayer, freshRoleState, setPhase, deleteRoom,
+  inLobby, lobbyMembers, parkPlayer,
 };

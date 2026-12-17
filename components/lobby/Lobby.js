@@ -30,22 +30,24 @@ export default function Lobby({ state, act, onLeave }) {
     else setSaveError((r && r.error) || 'Could not save the settings.');
   };
 
-  const link = `${origin}/room/${state.code}`;
+  const link = `${origin}/room/${state.code || ''}`;
   const copy = async (what, value) => {
     try { await navigator.clipboard.writeText(value); setCopied(what); setTimeout(() => setCopied(''), 1500); } catch {}
   };
-  const count = state.players.filter((p) => !p.isGM).length;
+  const count = state.players.filter((p) => !p.isGM && p.inLobby !== false).length;
+  const reading = state.players.filter((p) => !p.isGM && p.inLobby === false).length;
   const enough = count >= 4;
 
   return (
     <main className="wrap">
       <div className="topbar">
         <span className="brand">Ultimate Werewolf</span>
-        <button className="btn ghost small" onClick={onLeave}>Leave room</button>
+        <button className="btn ghost small" onClick={onLeave}>{state.rematch && me.isGM ? 'End session' : 'Leave room'}</button>
       </div>
 
       <div className="grid2">
         <div>
+          {state.code ? (
           <section className="card">
             <div className={`codebox${locked ? ' dead' : ''}`}>
               <div className="muted small">{locked ? 'Room locked. Nobody can join.' : 'Room code'}</div>
@@ -67,6 +69,12 @@ export default function Lobby({ state, act, onLeave }) {
               The code and link stop working the moment the game starts{me.isGM ? '. Lock the room to stop new players joining before then.' : '.'}
             </p>
           </section>
+          ) : (
+          <section className="card">
+            <h3 style={{ marginTop: 0 }}>Waiting for the host</h3>
+            <p className="muted" style={{ margin: 0 }}>The room reopens, with the same code and link, when the Game Moderator returns to the lobby.</p>
+          </section>
+          )}
 
           {editing && draft ? (
             <>
@@ -115,12 +123,13 @@ export default function Lobby({ state, act, onLeave }) {
                 <h3>🎙️ You are the Game Moderator</h3>
                 <p className="muted small">You narrate and control the game but do not play. At night you call each role in order, and you can see every role. Use “Make moderator” in the player list to hand the role to someone else.</p>
                 <button className="btn big" disabled={!enough} onClick={() => act('startGame')}>Start game</button>
+                {reading > 0 && <p className="muted small" style={{ marginTop: 10 }}>{reading} {reading === 1 ? 'player is' : 'players are'} still reading the results. {reading === 1 ? 'They' : 'They'} will be left out of the next game unless they return to the lobby first.</p>}
                 <p className="muted small" style={{ marginTop: 10 }}>
                   {enough ? 'Everyone ready? Roles are dealt secretly when you start.' : `Waiting for players: ${count} of 4 minimum (the moderator does not count).`}
                 </p>
               </>
             ) : (
-              <p className="muted" style={{ margin: 0 }}>Waiting for the Game Moderator to start the game…</p>
+              <p className="muted" style={{ margin: 0 }}>{state.code ? 'Waiting for the Game Moderator to start the game…' : 'Waiting for the Game Moderator to return to the lobby…'}</p>
             )}
           </section>
         </div>

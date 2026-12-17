@@ -12,7 +12,8 @@ export default function RoomScreen() {
   const params = useParams();
   const code = String(params.code).toUpperCase();
   const router = useRouter();
-  const [status, setStatus] = useState('connecting'); // connecting | join | playing | kicked
+  const [status, setStatus] = useState('connecting'); // connecting | join | playing | kicked | blocked
+  const [notice, setNotice] = useState({ title: '', text: '' }); // text for the kicked / blocked / session-ended cards
   const [state, setState] = useState(null);
   const [info, setInfo] = useState(null);
   const [joinError, setJoinError] = useState('');
@@ -26,15 +27,37 @@ export default function RoomScreen() {
     return () => clearInterval(t);
   }, []);
 
+  const flash = useCallback((msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3200);
+  }, []);
+
   useEffect(() => {
     const s = getSocket();
     const onState = (st) => { offset.current = st.serverNow - Date.now(); setNow(st.serverNow); setState(st); setStatus('playing'); }; // sync the clock immediately so timers never show one second too many
-    const onKicked = () => { clearSession(); setState(null); setStatus('kicked'); };
+    // keepSession: the player was only parked (left out of a new game / went home) and may come back later.
+    const onKicked = (p) => {
+      const keep = !!(p && p.keepSession);
+      if (!keep) clearSession();
+      setNotice({ title: keep ? 'You were left out of this game' : 'You were removed from the room', text: (p && p.message) || 'The host removed you from the lobby.' });
+      setState(null); setStatus('kicked');
+    };
+    const onSessionEnded = (p) => {
+      clearSession();
+      setNotice({ title: 'The session has ended', text: (p && p.message) || 'The host ended the session.' });
+      setState(null); setStatus('kicked');
+    };
     const connectOrRejoin = async () => {
       const sess = loadSession();
       if (sess && sess.code === code) {
         const r = await emit('rejoin', { roomId: sess.roomId, playerId: sess.playerId });
         if (r.ok) return;
+        if (r.error === 'Game still on going.') { // keep the session: they can come back when the game ends
+          setNotice({ title: 'Game still on going.', text: 'You can return to this room once the current game is over, as long as the host has not ended the session.' });
+          flash('Game still on going.');
+          setStatus('blocked');
+          return;
+        }
         clearSession();
       }
       setInfo(await emit('roomInfo', { code }));
@@ -46,15 +69,11 @@ export default function RoomScreen() {
     s.on('connect', onOk);
     s.on('state', onState);
     s.on('kicked', onKicked);
+    s.on('sessionEnded', onSessionEnded);
     s.on('connect', connectOrRejoin);
     if (s.connected) connectOrRejoin();
-    return () => { s.off('state', onState); s.off('kicked', onKicked); s.off('connect', connectOrRejoin); s.off('connect_error', onErr); s.off('connect', onOk); };
-  }, [code]);
-
-  const flash = useCallback((msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3200);
-  }, []);
+    return () => { s.off('state', onState); s.off('kicked', onKicked); s.off('sessionEnded', onSessionEnded); s.off('connect', connectOrRejoin); s.off('connect_error', onErr); s.off('connect', onOk); };
+  }, [code, flash]);
 
   const act = useCallback(async (event, payload) => {
     const r = await emit(event, payload);
@@ -80,6 +99,15 @@ export default function RoomScreen() {
     router.push('/play');
   };
 
+  // "Back to home" after a game. The host (Game Moderator) ends the session for everyone; anyone else just
+  // leaves, and can come back from the home page until the host ends the session or a new game starts.
+  const backHome = async () => {
+    const wasGM = !!(state && state.me.isGM);
+    await emit('leaveSession');
+    if (wasGM) clearSession();
+    router.push('/play');
+  };
+
   let body;
   if (status === 'connecting') body = (
     <main className="wrap">
@@ -87,17 +115,17 @@ export default function RoomScreen() {
       {connErr && <p className="error">Can’t reach the game server. Check that it is running and that NEXT_PUBLIC_SOCKET_URL and CORS_ORIGIN are set correctly.</p>}
     </main>
   );
-  else if (status === 'kicked') {
+  else if (status === 'kicked' || status === 'blocked') {
     body = (
       <main className="wrap narrow"><section className="card">
-        <h2>You were removed from the room</h2>
-        <p className="muted">The host removed you from the lobby.</p>
+        <h2>{notice.title}</h2>
+        <p className="muted">{notice.text}</p>
         <Link href="/play" className="btn">Back to home</Link>
       </section></main>
     );
   } else if (status === 'join') body = <JoinCard code={code} info={info} onJoin={join} error={joinError} />;
-  else if (state.phase === 'LOBBY') body = <Lobby state={state} act={act} onLeave={leave} />;
-  else body = <Game state={state} now={now} act={act} onLeave={leave} />;
+  else if (state.phase === 'LOBBY') body = <Lobby state={state} act={act} onLeave={state.rematch ? backHome : leave} />;
+  else body = <Game state={state} now={now} act={act} onLeave={leave} onBackHome={backHome} />;
 
   return (
     <div className="theme" data-phase={status === 'playing' ? state.phase : 'LOBBY'}>
