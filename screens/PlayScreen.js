@@ -28,7 +28,7 @@ export default function PlayScreen() {
 
   // Ask the server first: the game may still be running (then we show a notice instead of opening the room).
   const returnToGame = async () => {
-    const r = await emit('rejoin', { roomId: session.roomId, playerId: session.playerId });
+    const r = await emit('rejoin', { roomId: session.roomId, playerId: session.playerId, name });
     if (r.ok) return router.push(`/room/${session.code}`);
     if (r.error === 'Game still on going.') {
       setToast(r.error);

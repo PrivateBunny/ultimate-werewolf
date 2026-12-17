@@ -104,7 +104,7 @@ function attach(ioServer) {
       return { ok: true, code: room.code, roomId: room.id, playerId: p.id };
     });
 
-    on('rejoin', ({ roomId, playerId }) => {
+    on('rejoin', ({ roomId, playerId, name }) => {
       const room = rooms.get(roomId);
       if (!room) fail('Your session has expired.');
       let p = byId(room, playerId);
@@ -116,11 +116,20 @@ function attach(ioServer) {
         if (room.players.length >= room.settings.maxPlayers + 1) fail('This room is full.');
         p = parked;
         room.leftPlayers.delete(playerId);
-        const base = p.name;
+        const base = cleanName(name) || p.name;
+        p.name = base;
         let i = 2;
         while (room.players.some((x) => x.name.toLowerCase() === p.name.toLowerCase())) p.name = `${base} (${i++})`;
         p.back = true; // coming back means they want the lobby
         room.players.push(p);
+      }
+      // The player may have changed their display name while away. Apply it between games only,
+      // so names never change under everyone's feet during a round.
+      const fresh = cleanName(name);
+      if (fresh && fresh !== p.name && (room.phase === 'LOBBY' || (room.phase === 'ENDED' && p.back))) {
+        let nm = fresh, i = 2;
+        while (room.players.some((x) => x.id !== p.id && x.name.toLowerCase() === nm.toLowerCase())) nm = `${fresh} (${i++})`;
+        p.name = nm;
       }
       bind(room, p);
       broadcast(room);

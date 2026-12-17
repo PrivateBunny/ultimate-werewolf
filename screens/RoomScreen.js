@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { getSocket, emit } from '@/lib/socket';
-import { loadSession, saveSession, clearSession, saveName } from '@/lib/session';
+import { loadSession, saveSession, clearSession, saveName, loadName } from '@/lib/session';
 import Lobby from '@/components/lobby/Lobby';
 import Game from '@/components/game/Game';
 import JoinCard from '@/components/room/JoinCard';
@@ -50,7 +50,7 @@ export default function RoomScreen() {
     const connectOrRejoin = async () => {
       const sess = loadSession();
       if (sess && sess.code === code) {
-        const r = await emit('rejoin', { roomId: sess.roomId, playerId: sess.playerId });
+        const r = await emit('rejoin', { roomId: sess.roomId, playerId: sess.playerId, name: loadName() });
         if (r.ok) return;
         if (r.error === 'Game still on going.') { // keep the session: they can come back when the game ends
           setNotice({ title: 'Game still on going.', text: 'You can return to this room once the current game is over, as long as the host has not ended the session.' });

@@ -90,6 +90,12 @@ async function playToEnd(gm, bots) {
   ok((await B.emit('rejoin', B.ids)).ok, 'B can rejoin while the session is open');
   await sleep(150);
   ok(B.st.phase === 'LOBBY' && gm.st.players.some((p) => p.name === 'B'), 'B is back, in the lobby');
+  ok((await B.emit('rejoin', { ...B.ids, name: 'Bea' })).ok, 'B rejoins with a new display name');
+  await sleep(150);
+  ok(gm.st.players.some((p) => p.name === 'Bea') && !gm.st.players.some((p) => p.name === 'B'), 'the new display name shows up in the room');
+  r = await B.emit('rejoin', { ...B.ids, name: 'Host' });
+  await sleep(150);
+  ok(!gm.st.players.some((p) => p.name === 'Host' && p.num !== gm.st.me.num), 'a name already taken is made unique');
   ok((await C.emit('leaveSession')).ok, 'C pressed Back to home and stays away');
   const late2 = client('Late2');
   r = await late2.emit('joinRoom', { code, name: 'Late2' });
@@ -106,6 +112,9 @@ async function playToEnd(gm, bots) {
     r = await who.emit('rejoin', who.ids);
     ok(!r.ok && r.error === 'Game still on going.', `${label} cannot rejoin: "Game still on going."`);
   }
+  ok((await B.emit('rejoin', { ...B.ids, name: 'Sneaky' })).ok, 'rejoin during a game works');
+  await sleep(100);
+  ok(!gm.st.players.some((p) => p.name === 'Sneaky'), 'names do not change during a running game');
   r = await client('Late3').emit('joinRoom', { code, name: 'Late3' });
   ok(!r.ok, 'the room code is expired again while the game runs');
   await playToEnd(gm, [A, B, late, late2]);
