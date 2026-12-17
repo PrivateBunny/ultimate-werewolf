@@ -1,8 +1,9 @@
+// Labels for each game state. `title` and `sub` are shown by the full-screen transition (PhaseSplash).
 export const PHASES = {
-  NIGHT: { label: 'Nighttime', icon: '🌙' },
-  DAY: { label: 'Daytime', icon: '☀️' },
-  DISCUSSION: { label: 'Discussion', icon: '💬' },
-  VOTING: { label: 'Voting', icon: '🗳️' },
-  RESULT: { label: 'Voting Result', icon: '⚖️' },
-  ENDED: { label: 'Game over', icon: '🏁' },
+  NIGHT: { label: 'Nighttime', icon: '🌙', title: 'NIGHTTIME', sub: 'The village closes its eyes' },
+  DAY: { label: 'Daytime', icon: '☀️', title: 'DAYTIME', sub: 'The sun rises' },
+  DISCUSSION: { label: 'Discussion', icon: '💬', title: 'DISCUSSION', sub: 'Who is lying?' },
+  VOTING: { label: 'Voting', icon: '🗳️', title: 'VOTING', sub: 'Choose who to banish' },
+  RESULT: { label: 'Voting Result', icon: '⚖️', title: 'VOTING RESULT', sub: 'The ballots are counted' },
+  ENDED: { label: 'Game over', icon: '🏁', title: 'GAME OVER', sub: 'The story ends' },
 };

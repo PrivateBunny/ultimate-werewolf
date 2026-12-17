@@ -215,3 +215,23 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .callorder li.pending, .callorder li.passed { opacity: .65; }
 .msg.gm { color: var(--accent); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .callbanner { animation: none; } }
+
+/* state-change title card: fades in, holds, fades out (see components/game/PhaseSplash.js) */
+.splash { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; text-align: center;
+  background: radial-gradient(900px 520px at 50% 45%, var(--bg2), var(--bg)); /* solid, so nothing shows through */
+  animation: splash-bg 2.6s ease both; }
+.splash-inner { animation: splash-text 2.6s cubic-bezier(.2, .7, .2, 1) both; padding: 0 20px; }
+.splash-icon { font-size: clamp(3rem, 12vw, 5.5rem); line-height: 1; margin-bottom: 14px; }
+.splash-title { font-family: 'Fraunces', Georgia, serif; font-weight: 800; color: var(--accent); font-size: clamp(2.4rem, 11vw, 6.5rem); line-height: 1; letter-spacing: .12em; text-shadow: 0 0 40px color-mix(in srgb, var(--accent) 45%, transparent); }
+.splash-sub { margin-top: 16px; font-size: clamp(1rem, 3.5vw, 1.5rem); letter-spacing: .08em; color: var(--muted); }
+@keyframes splash-bg { 0% { opacity: 0; } 20%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes splash-text {
+  0% { opacity: 0; letter-spacing: .4em; transform: scale(.96); }
+  28% { opacity: 1; letter-spacing: .12em; transform: scale(1); }
+  78% { opacity: 1; letter-spacing: .12em; transform: scale(1.02); }
+  100% { opacity: 0; letter-spacing: .12em; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash, .splash-inner { animation-duration: 1.6s; animation-name: splash-fade; }
+  @keyframes splash-fade { 0% { opacity: 0; } 25%, 75% { opacity: 1; } 100% { opacity: 0; } }
+}
