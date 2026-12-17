@@ -67,7 +67,7 @@ export default function Game({ state, now, act, onLeave, onBackHome }) {
           <button className="btn ghost big" onClick={onBackHome}>Back to home</button>
         </div>
         <p className="muted small" style={{ marginTop: 12 }}>
-          {state.me.isGM
+          {state.me.isHost
             ? 'As the host, going home ends the session and removes everyone still in the room.'
             : 'Going home removes you from the room, but you can come back from the home page until the host ends the session or a new game starts.'}
         </p>

@@ -33,10 +33,13 @@ Run `npm run test:smoke` (with the server running) to play a scripted game end t
 
 ## Rules as implemented
 
-- **Rooms**: the host creates a room and gets a 6-character code plus an invite link (`/room/CODE`). The Game Moderator can lock the room; while locked, nobody new can join by code or link. When the game starts, the code and link expire.
+- **Rooms**: the host creates a room and gets a 6-character code plus an invite link (`/room/CODE`). The Game Moderator can lock the room; while locked, nobody new can join by code or link. When the game starts, the code and link expire. Discussion time can be set to 0 (off): the discussion phase is then skipped and the day goes straight to voting.
+- **Host and moderator**: the host (who creates the room) runs it: settings, lock, kick, start, ending the session. By default the host is also the Game Moderator. In the lobby the host can switch "Be the Game Moderator" off: they then play as a normal player (counted in the player total, and the room holds `maxPlayers` instead of `maxPlayers + 1`), nobody is moderator, and the server calls the night by itself on the timers. While it is off the moderator role cannot be handed to another player. The setting stays for later games in the same session.
+- **After a game**: everyone chooses *Return to Lobby* or *Back to home*. Returning puts a player in the lobby; when the host (the Game Moderator) returns, the same code and link work again and the room is unlocked. A player who picks *Back to home* leaves the room but can come back from the home page ("Return to game") while the room is between games; during a running game they get the notice "Game still on going.". If the host picks *Back to home*, the session ends and everyone still in the room is removed. Players who never returned to the lobby are left out of the next game, and can rejoin when it ends.
+- **Settings**: chosen on the create-room page and still editable in the lobby by the Game Moderator ("Edit settings"). Changes reach every player immediately; they lock when the game starts, and the player limit cannot drop below the number of players already joined.
 - **Game Moderator** (🎙️): the host starts as the moderator and can hand the role to any player in the lobby (the new moderator also gets the lock, remove and start controls). The moderator narrates and controls the game but does not play and does not count toward "maximum players". They see every role, a secret log of every night action, and a status board (soulmates, blessings, wounds...). They can skip a role call or phase and speak to everyone in the narrator chat. The sheet lists no exceptions to what the moderator may see, so there are none.
-- **Roles**: imported from `Werewolf.xlsx` into `shared/roles.js` (17 roles, each with its point value = impact on the village). Villager, Werewolf and Seer are always on; every other role appears once. Werewolves = floor(players / 4), minimum 1. The create-room page shows the points total as a balance meter.
-- **Night**: the moderator automatically calls roles in the sheet's order (Priest, Bodyguard, Werewolves, Witch, Seer, Spellcaster, Old Hag). Cupid (night 1 only, first) and Sorcerer (after the Seer) are not on the sheet's calling list but have night abilities, so they were slotted in. Only the called role can act, and each call lasts the "night time per role call" setting. Werewolves must all pick the same victim in time, otherwise nobody is attacked.
+- **Roles**: imported from `Werewolf.xlsx` into `shared/roles.js` (17 roles, each with its point value = impact on the village). Villager and Werewolf are always on (the Seer is optional, on by default); every other role appears once. Werewolves = floor(players / 4), minimum 1. The create-room page shows the points total as a balance meter.
+- **Night**: the moderator automatically calls roles in the sheet's order (Priest, Bodyguard, Werewolves, Witch, Seer, Spellcaster, Old Hag). Cupid (night 1 only, first) and Sorcerer (after the Seer) are not on the sheet's calling list but have night abilities, so they were slotted in. Only the called role can act, and each call lasts the "night time per role call" setting. Werewolves must all pick the same victim in time, otherwise nobody is attacked. After the last role acts, the night waits `NIGHT_END_MS` (10 seconds, in `server/game/constants.js`) before Daytime so the moderator can read the log; the moderator can press "Go to daytime now" to skip the wait.
 - **Day**: Daytime (who died) -> Discussion -> Voting -> Voting Result. Mayor counts as two votes; Prince survives the first banishment; Old Hag's target is away for the day (no chat, no voting, cannot be voted, safe from the Hunter); Spellcaster's target is silenced but can still vote.
 - **Win**: the village wins when no Werewolf is left. The wolves win when Werewolves + Sorcerer are at least half of the living players. The Tanner wins in addition if he is killed.
 - **Anonymous vote**: the Voting Result lists voters as `Player 1`, `Player 2`... in the order the first ballots were cast. Switch it off to show real names.
@@ -45,6 +48,8 @@ Run `npm run test:smoke` (with the server running) to play a scripted game end t
 ## Tests
 
     npm run test:rules        # deterministic check of every role's rule (no server needed)
+    URL=http://localhost:3000 npm run test:gm        # host plays instead of moderating
+    URL=http://localhost:3000 npm run test:session   # Return to Lobby / Back to home / rejoin rules
     npm start                 # in another terminal, then:
     URL=http://localhost:3000 GAMES=4 npm run test:smoke   # bots play full games over sockets
 
@@ -62,10 +67,12 @@ Run `npm run test:smoke` (with the server running) to play a scripted game end t
       CreateRoomScreen.js      host settings form
       RoomScreen.js            connects to the room, shows Lobby / Game / JoinCard
     components/
-      common/                  Chat, PlayerList, Targets, Range, Switch, RolePicker, BalanceMeter
+      common/                  Chat, PlayerList, Targets, Range, Switch, RolePicker, BalanceMeter,
+                               SettingsForm (shared by create-room page and lobby editor)
       lobby/Lobby.js           waiting room (code, invite link, lock, start)
       game/                    Game (layout) + NightPanel (player abilities), GmPanel (moderator),
-                               VotingPanel, ResultPanel, HunterBox, EventList, phases
+                               VotingPanel, ResultPanel, HunterBox, EventList, phases,
+                               PhaseSplash (full-screen NIGHTTIME / DAYTIME... title card on each state change)
       room/JoinCard.js         join form for invite links
     lib/                     Browser helpers: socket.js, session.js (name + saved room), format.js
     shared/roles.js          Roles imported from Werewolf.xlsx + night CALL_ORDER (edit roles here)

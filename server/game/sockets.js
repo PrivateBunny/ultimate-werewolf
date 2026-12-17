@@ -6,7 +6,7 @@ const { startGame, advance, hunterTimeout } = require('./flow');
 const { actions } = require('./actions');
 const {
   rooms, codes, ctx, UserError, fail, now, uid, cleanName, genCode, byId, byNum, addPlayer, deleteRoom,
-  inLobby, lobbyMembers, parkPlayer,
+  inLobby, lobbyMembers, parkPlayer, isHost, capacity,
 } = require('./store');
 
 let io = null;
@@ -16,7 +16,10 @@ function removePlayer(room, p, kicked) {
   room.players = room.players.filter((x) => x.id !== p.id);
   if (kicked && p.socketId) io.to(p.socketId).emit('kicked');
   if (!room.players.length) return deleteRoom(room);
-  if (room.gmId === p.id) room.gmId = room.players[0].id; // the next person becomes Game Moderator
+  if (room.hostId === p.id) { // the next person becomes host, and Game Moderator too if the role is on
+    room.hostId = room.players[0].id;
+    room.gmId = room.gmEnabled ? room.hostId : null;
+  }
   broadcast(room);
 }
 
@@ -66,8 +69,8 @@ function attach(ioServer) {
       const room = rooms.get(codes.get(String(code || '').toUpperCase()));
       if (!room) return { ok: true, exists: false };
       return {
-        ok: true, exists: true, locked: room.locked, full: room.players.length >= room.settings.maxPlayers + 1,
-        count: room.players.length - 1, max: room.settings.maxPlayers,
+        ok: true, exists: true, locked: room.locked, full: room.players.length >= capacity(room),
+        count: room.players.length - (room.gmId ? 1 : 0), max: room.settings.maxPlayers,
       };
     });
 
@@ -75,13 +78,14 @@ function attach(ioServer) {
       const nm = cleanName(name);
       if (!nm) fail('Enter your name first.');
       const room = {
-        id: uid(), code: genCode(), gmId: null, gmNotes: [], exiled: null, muted: null, wolvesBlocked: false, tannerWon: false, settings: sanitizeSettings(settings), locked: false,
+        id: uid(), code: genCode(), gmId: null, hostId: null, gmEnabled: true, gmNotes: [], exiled: null, muted: null, wolvesBlocked: false, tannerWon: false, settings: sanitizeSettings(settings), locked: false,
         started: false, phase: 'LOBBY', round: 0, phaseStart: now(), endsAt: null, players: [], nextNum: 1,
         chat: [], log: [], night: null, votes: null, voteOrder: [], result: null, pending: null,
         pendingWinner: null, winner: null, lastActive: now(), leftPlayers: new Map(), // players who went home but may rejoin
       };
       const p = addPlayer(room, nm, socket.id);
       room.gmId = p.id;
+      room.hostId = p.id;
       rooms.set(room.id, room);
       codes.set(room.code, room.id);
       bind(room, p);
@@ -94,8 +98,7 @@ function attach(ioServer) {
       const room = rooms.get(codes.get(c));
       if (!room) fail('That room code is invalid or has expired.');
       if (room.locked) fail('This room is locked. Ask the host to unlock it.');
-      // the Game Moderator takes one seat on top of maxPlayers
-      if (room.players.length >= room.settings.maxPlayers + 1) fail('This room is full.');
+      if (room.players.length >= capacity(room)) fail('This room is full.');
       const nm = cleanName(name);
       if (!nm) fail('Enter your name first.');
       const p = addPlayer(room, nm, socket.id);
@@ -113,7 +116,7 @@ function attach(ioServer) {
         const parked = room.leftPlayers.get(playerId);
         if (!parked) fail('Your session has expired.');
         if (room.phase !== 'ENDED' && room.phase !== 'LOBBY') fail('Game still on going.');
-        if (room.players.length >= room.settings.maxPlayers + 1) fail('This room is full.');
+        if (room.players.length >= capacity(room)) fail('This room is full.');
         p = parked;
         room.leftPlayers.delete(playerId);
         const base = cleanName(name) || p.name;
@@ -138,7 +141,7 @@ function attach(ioServer) {
 
     on('setLock', ({ locked }) => {
       const { room, player } = ctx();
-      if (player.id !== room.gmId) fail('Only the Game Moderator can lock the room.');
+      if (!isHost(room, player)) fail('Only the host can lock the room.');
       if (!inLobby(room, player)) fail('The game has already started.');
       room.locked = !!locked;
       broadcast(room);
@@ -147,7 +150,7 @@ function attach(ioServer) {
     // The Game Moderator can change any room setting while the room is still in the lobby.
     on('updateSettings', ({ settings }) => {
       const { room, player } = ctx();
-      if (player.id !== room.gmId) fail('Only the Game Moderator can change the settings.');
+      if (!isHost(room, player)) fail('Only the host can change the settings.');
       if (!inLobby(room, player)) fail('Settings are locked once the game has started.');
       const next = sanitizeSettings(settings);
       const seated = lobbyMembers(room).length;
@@ -162,7 +165,7 @@ function attach(ioServer) {
 
     on('kick', ({ num }) => {
       const { room, player } = ctx();
-      if (player.id !== room.gmId) fail('Only the Game Moderator can remove players.');
+      if (!isHost(room, player)) fail('Only the host can remove players.');
       if (!inLobby(room, player)) fail('You can only remove players in the lobby.');
       const t = byNum(room, Number(num));
       if (!t || t.id === player.id) fail('Pick another player.');
@@ -171,12 +174,33 @@ function attach(ioServer) {
 
     on('transferGM', ({ num }) => {
       const { room, player } = ctx();
-      if (player.id !== room.gmId) fail('Only the Game Moderator can hand over the role.');
+      if (!isHost(room, player)) fail('Only the host can hand over the Game Moderator role.');
+      if (!room.gmEnabled) fail('Turn the Game Moderator role back on before handing it over.');
       if (!inLobby(room, player)) fail('The role can only be transferred in the lobby.');
       const t = byNum(room, Number(num));
       if (!t || t.id === player.id) fail('Pick another player.');
       if (!inLobby(room, t)) fail(`${t.name} is still reading the results and has not returned to the lobby yet.`);
       room.gmId = t.id;
+      room.hostId = t.id; // whoever holds the role also runs the room
+      broadcast(room);
+    });
+
+    // The host chooses whether to be the Game Moderator (default) or to play like everyone else.
+    on('setGM', ({ enabled }) => {
+      const { room, player } = ctx();
+      if (!isHost(room, player)) fail('Only the host can change this.');
+      if (!inLobby(room, player)) fail('This can only be changed in the lobby.');
+      if (enabled) {
+        room.gmEnabled = true;
+        room.gmId = room.hostId;
+      } else {
+        const seated = room.players.filter((p) => inLobby(room, p)).length; // the host will count as a player
+        if (seated > room.settings.maxPlayers) {
+          fail(`The room is full (${room.settings.maxPlayers} players). Raise the player limit first, or keep the moderator role.`);
+        }
+        room.gmEnabled = false;
+        room.gmId = null;
+      }
       broadcast(room);
     });
 
@@ -186,13 +210,13 @@ function attach(ioServer) {
       broadcast(room);
     });
 
-    // After a game: this player goes back to the lobby. When the host (Game Moderator) does it, the
+    // After a game: this player goes back to the lobby. When the host does it, the
     // room reopens: the room code and invite link work again for new and returning players.
     on('returnToLobby', () => {
       const { room, player } = ctx();
       if (room.phase !== 'ENDED') fail('Game still on going.');
       player.back = true;
-      if (player.id === room.gmId && codes.get(room.code) !== room.id) {
+      if (isHost(room, player) && codes.get(room.code) !== room.id) {
         if (codes.has(room.code)) room.code = genCode(); // the old code was taken by another room meanwhile
         codes.set(room.code, room.id);
         room.locked = false;
@@ -207,7 +231,7 @@ function attach(ioServer) {
       if (room.phase !== 'ENDED') fail('Game still on going.');
       socket.data.roomId = null;
       socket.data.playerId = null;
-      if (player.id === room.gmId) {
+      if (isHost(room, player)) {
         room.players.filter((p) => p.id !== player.id && p.connected && p.socketId).forEach((p) => {
           io.to(p.socketId).emit('sessionEnded', { message: 'The host ended the session.' });
         });

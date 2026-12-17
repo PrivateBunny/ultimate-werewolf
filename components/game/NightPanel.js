@@ -25,8 +25,8 @@ export default function NightPanel({ state, act }) {
   const head = (
     <>
       <h3>{role.emoji} {role.name}</h3>
-      {n.called && <div className="callbanner">🔔 The Game Moderator is calling you. Use your ability now.</div>}
-      {!n.called && !n.done && <p className="muted">Asleep for now. The Game Moderator will call you when it is your turn.</p>}
+      {n.called && <div className="callbanner">🔔 {state.gmEnabled ? 'The Game Moderator is calling you.' : 'It is your turn.'} Use your ability now.</div>}
+      {!n.called && !n.done && <p className="muted">Asleep for now. {state.gmEnabled ? 'The Game Moderator will call you' : 'You will be called'} when it is your turn.</p>}
     </>
   );
   const finished = (text) => <p className="announce">{text}</p>;

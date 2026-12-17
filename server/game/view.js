@@ -80,15 +80,16 @@ function lobbyView(room, me) {
     code: codes.get(room.code) === room.id ? room.code : null, // null until the host reopens the room after a game
     locked: room.locked,
     settings: room.settings,
+    gmEnabled: !!room.gmEnabled,
     rematch: room.started, // true when this lobby follows a finished game
     phase: 'LOBBY', round: 0, phaseStart: room.phaseStart, endsAt: null, winner: null, tannerWon: false,
     me: {
-      num: me.num, name: me.name, role: gm ? 'moderator' : null, alive: true, isGM: gm,
+      num: me.num, name: me.name, role: gm ? 'moderator' : null, alive: true, isGM: gm, isHost: me.id === room.hostId,
       visions: [], soulmate: null, exiled: false, muted: false,
     },
     players: room.players.map((p) => ({
       num: p.num, name: p.name, alive: true, connected: p.connected, role: p.id === room.gmId ? 'moderator' : null,
-      isGM: p.id === room.gmId, exiled: false, muted: false, inLobby: inLobby(room, p),
+      isGM: p.id === room.gmId, isHost: p.id === room.hostId, exiled: false, muted: false, inLobby: inLobby(room, p),
     })),
     chat: room.chat.filter((m) => m.channel === 'public' || m.channel === 'gm'),
     log: [], night: null, voting: null, result: null, pending: null, gmNotes: null, intel: null, alive: 0,
@@ -109,7 +110,7 @@ function view(room, me) {
     else if (p.princeRevealed) role = 'prince';
     else if (room.started && me.role === 'werewolf' && p.role === 'werewolf') role = 'werewolf';
     return {
-      num: p.num, name: p.name, alive: p.alive, connected: p.connected, role, isGM: isGm,
+      num: p.num, name: p.name, alive: p.alive, connected: p.connected, role, isGM: isGm, isHost: p.id === room.hostId,
       exiled: room.exiled === p.num, muted: room.muted === p.num,
     };
   });
@@ -132,11 +133,12 @@ function view(room, me) {
     serverNow: now(),
     code: room.started ? null : room.code,
     locked: room.locked,
+    gmEnabled: !!room.gmEnabled,
     settings: room.settings,
     phase: room.phase, round: room.round, phaseStart: room.phaseStart, endsAt: room.endsAt,
     winner: room.winner, tannerWon: room.tannerWon,
     me: {
-      num: me.num, name: me.name, role: myRole, alive: gm ? true : me.alive, isGM: gm,
+      num: me.num, name: me.name, role: myRole, alive: gm ? true : me.alive, isGM: gm, isHost: me.id === room.hostId,
       visions: me.visions, soulmate: mate ? mate.name : null,
       exiled: room.exiled === me.num, muted: room.muted === me.num,
     },

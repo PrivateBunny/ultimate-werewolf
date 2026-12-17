@@ -99,10 +99,10 @@ export default function RoomScreen() {
     router.push('/play');
   };
 
-  // "Back to home" after a game. The host (Game Moderator) ends the session for everyone; anyone else just
+  // "Back to home" after a game. The host ends the session for everyone; anyone else just
   // leaves, and can come back from the home page until the host ends the session or a new game starts.
   const backHome = async () => {
-    const wasGM = !!(state && state.me.isGM);
+    const wasGM = !!(state && state.me.isHost);
     await emit('leaveSession');
     if (wasGM) clearSession();
     router.push('/play');

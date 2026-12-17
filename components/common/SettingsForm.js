@@ -34,7 +34,7 @@ export default function SettingsForm({ value, onChange, minPlayers = 4, intro })
       <section className="card">
         <h2>Players</h2>
         {intro}
-        <Range label="Maximum players (not counting the moderator)" value={value.maxPlayers} min={minPlayers} max={10} onChange={(v) => set({ maxPlayers: v })} />
+        <Range label="Maximum players (not counting a Game Moderator)" value={value.maxPlayers} min={minPlayers} max={10} onChange={(v) => set({ maxPlayers: v })} />
         <p className="muted small">With {value.maxPlayers} players the pack has {wolves} {wolves === 1 ? 'werewolf' : 'werewolves'}. At least 4 players are needed to start.</p>
       </section>
 
@@ -50,7 +50,7 @@ export default function SettingsForm({ value, onChange, minPlayers = 4, intro })
         <Range label="Discussion time" value={value.discussionTime} min={0} max={120} step={15} onChange={(v) => set({ discussionTime: v })} format={(v) => (v === 0 ? 'Off (skipped)' : fmtTime(v))} />
         <Range label="Voting time" value={value.votingTime} min={10} max={120} step={5} onChange={(v) => set({ votingTime: v })} format={fmtTime} />
         <Range label="Night time per role call" value={value.nightTime} min={15} max={60} step={5} onChange={(v) => set({ nightTime: v })} format={fmtTime} />
-        <p className="muted small">At night the Game Moderator calls each role in turn, and each gets this long to act.</p>
+        <p className="muted small">At night each role is called in turn, and each gets this long to act.</p>
         <Switch title="Anonymous vote" hint="The voting result lists voters as Player 1, Player 2… instead of their names." checked={value.anonymousVote} onChange={(v) => set({ anonymousVote: v })} />
         <Switch title="Reveal roles on death" hint="Show a player’s role when they are killed or banished." checked={value.revealRoles} onChange={(v) => set({ revealRoles: v })} />
       </section>

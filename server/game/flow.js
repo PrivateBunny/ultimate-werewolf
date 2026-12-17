@@ -4,7 +4,7 @@ const { buildDeck } = require('../../shared/deck');
 const { MIN_PLAYERS, DAY_MS, RESULT_MS, NIGHT_END_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
 const {
   codes, fail, now, shuffle, byId, byNum, playing, alivePlayers, log, gmLog, setPhase, freshRoleState,
-  inLobby, parkPlayer,
+  inLobby, parkPlayer, isHost,
 } = require('./store');
 
 const roleName = (id) => ROLES[id].name;
@@ -12,12 +12,12 @@ const names = (list) => list.map((p) => p.name).join(', ');
 
 /* ---------- start ---------- */
 function startGame(room, me) {
-  if (me.id !== room.gmId) fail('Only the Game Moderator can start the game.');
+  if (!isHost(room, me)) fail('Only the host can start the game.');
   if (!inLobby(room, me)) fail(room.phase === 'ENDED' ? 'Return to the lobby first.' : 'The game has already started.');
   // After a game, only players who pressed "Return to Lobby" take part in the next one.
   const players = playing(room).filter((p) => room.phase === 'LOBBY' || p.back);
   if (players.length < MIN_PLAYERS) {
-    fail(`You need at least ${MIN_PLAYERS} players to start (the Game Moderator does not count).`);
+    fail(`You need at least ${MIN_PLAYERS} players to start${room.gmId ? ' (the Game Moderator does not count)' : ''}.`);
   }
   const d = buildDeck(room.settings.roles, players.length);
   if (d.error) fail(d.error);
@@ -105,7 +105,7 @@ function beginDawn(room) {
   n.step = null;
   n.ending = true;
   room.phaseStart = now();
-  room.endsAt = now() + NIGHT_END_MS;
+  room.endsAt = now() + (room.gmId ? NIGHT_END_MS : 1500); // no moderator, nobody needs time to read the log
   gmLog(room, 'All roles have acted. Daytime begins shortly.');
 }
 

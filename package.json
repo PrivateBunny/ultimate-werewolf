@@ -8,7 +8,9 @@
     "start": "node server/index.js --prod",
     "start:game": "node server/game-server.js",
     "test:smoke": "node scripts/smoke-test.js",
-    "test:rules": "node scripts/rules-test.js"
+    "test:rules": "node scripts/rules-test.js",
+    "test:session": "node scripts/session-test.js",
+    "test:gm": "node scripts/gm-toggle-test.js"
   },
   "dependencies": {
     "next": "^16.0.0",

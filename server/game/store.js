@@ -88,6 +88,11 @@ function deleteRoom(room) {
 // A room is "in lobby mode" for a player before the first game, and after a game ends once that
 // player has pressed "Return to Lobby" (`back`). Players who have not are still on the results screen.
 const inLobby = (room, p) => room.phase === 'LOBBY' || (room.phase === 'ENDED' && !!p.back);
+// The host runs the room (settings, lock, start, kick, end the session). The Game Moderator (room.gmId)
+// narrates and does not play. By default they are the same person, but the host may switch the role off
+// (room.gmEnabled = false, gmId = null) and play like everyone else; then the system calls the night itself.
+const isHost = (room, p) => p.id === room.hostId;
+const capacity = (room) => room.settings.maxPlayers + (room.gmId ? 1 : 0); // the moderator takes a seat on top of maxPlayers
 const lobbyMembers = (room) => room.players.filter((p) => p.id !== room.gmId && inLobby(room, p));
 
 // Takes a player out of the room but remembers them, so they can rejoin the session later
@@ -104,5 +109,5 @@ function parkPlayer(room, p, message) {
 module.exports = {
   rooms, codes, ctx, UserError, fail, now, uid, clamp, cleanName, genCode, shuffle,
   byId, byNum, aliveByNum, alivePlayers, playing, log, gmLog, addPlayer, freshRoleState, setPhase, deleteRoom,
-  inLobby, lobbyMembers, parkPlayer,
+  inLobby, lobbyMembers, parkPlayer, isHost, capacity,
 };

@@ -5,6 +5,7 @@ import { fmtTime } from '@/lib/format';
 import Chat from '@/components/common/Chat';
 import PlayerList from '@/components/common/PlayerList';
 import BalanceMeter from '@/components/common/BalanceMeter';
+import Switch from '@/components/common/Switch';
 import SettingsForm, { settingsError } from '@/components/common/SettingsForm';
 
 export default function Lobby({ state, act, onLeave }) {
@@ -18,7 +19,7 @@ export default function Lobby({ state, act, onLeave }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  useEffect(() => { if (!me.isGM) setEditing(false); }, [me.isGM]); // role handed over while editing
+  useEffect(() => { if (!me.isHost) setEditing(false); }, [me.isHost]); // host handed over while editing
   const openEditor = () => { setDraft(s); setSaveError(''); setEditing(true); };
   const saveSettings = async () => {
     const problem = settingsError(draft);
@@ -42,7 +43,7 @@ export default function Lobby({ state, act, onLeave }) {
     <main className="wrap">
       <div className="topbar">
         <span className="brand">Ultimate Werewolf</span>
-        <button className="btn ghost small" onClick={onLeave}>{state.rematch && me.isGM ? 'End session' : 'Leave room'}</button>
+        <button className="btn ghost small" onClick={onLeave}>{state.rematch && me.isHost ? 'End session' : 'Leave room'}</button>
       </div>
 
       <div className="grid2">
@@ -59,20 +60,20 @@ export default function Lobby({ state, act, onLeave }) {
             </div>
             <div className="row" style={{ marginTop: 10 }}>
               <button className="btn ghost small" onClick={() => copy('code', state.code)}>{copied === 'code' ? 'Copied' : 'Copy code'}</button>
-              {me.isGM && (
+              {me.isHost && (
                 <button className={`btn small ${locked ? '' : 'ghost'}`} onClick={() => act('setLock', { locked: !locked })}>
                   {locked ? '🔒 Unlock room' : '🔓 Lock room'}
                 </button>
               )}
             </div>
             <p className="muted small" style={{ marginTop: 12 }}>
-              The code and link stop working the moment the game starts{me.isGM ? '. Lock the room to stop new players joining before then.' : '.'}
+              The code and link stop working the moment the game starts{me.isHost ? '. Lock the room to stop new players joining before then.' : '.'}
             </p>
           </section>
           ) : (
           <section className="card">
             <h3 style={{ marginTop: 0 }}>Waiting for the host</h3>
-            <p className="muted" style={{ margin: 0 }}>The room reopens, with the same code and link, when the Game Moderator returns to the lobby.</p>
+            <p className="muted" style={{ margin: 0 }}>The room reopens, with the same code and link, when the host returns to the lobby.</p>
           </section>
           )}
 
@@ -98,7 +99,7 @@ export default function Lobby({ state, act, onLeave }) {
           <section className="card">
             <div className="row between" style={{ marginBottom: 12 }}>
               <h3 style={{ margin: 0 }}>Game settings</h3>
-              {me.isGM && <button className="btn small" onClick={openEditor}>Edit settings</button>}
+              {me.isHost && <button className="btn small" onClick={openEditor}>Edit settings</button>}
             </div>
             <div className="row" style={{ marginBottom: 12 }}>
               {s.roles.map((r) => <span key={r} className="chip">{ROLES[r].emoji} {ROLES[r].name}</span>)}
@@ -118,18 +119,29 @@ export default function Lobby({ state, act, onLeave }) {
           )}
 
           <section className="card">
-            {me.isGM ? (
+            {me.isHost ? (
               <>
-                <h3>🎙️ You are the Game Moderator</h3>
-                <p className="muted small">You narrate and control the game but do not play. At night you call each role in order, and you can see every role. Use “Make moderator” in the player list to hand the role to someone else.</p>
+                <Switch
+                  title="🎙️ Be the Game Moderator"
+                  hint={state.gmEnabled
+                    ? 'On: you narrate and see every role but do not play. At night you call each role in order.'
+                    : 'Off: you play like everyone else and count as a player. The game calls the night by itself.'}
+                  checked={!!state.gmEnabled}
+                  onChange={(v) => act('setGM', { enabled: v })}
+                />
+                <p className="muted small" style={{ margin: '8px 0 14px' }}>
+                  {state.gmEnabled
+                    ? 'Use “Make moderator” in the player list to hand the role to someone else.'
+                    : 'Turn the moderator role back on if you want to hand it to another player.'}
+                </p>
                 <button className="btn big" disabled={!enough} onClick={() => act('startGame')}>Start game</button>
-                {reading > 0 && <p className="muted small" style={{ marginTop: 10 }}>{reading} {reading === 1 ? 'player is' : 'players are'} still reading the results. {reading === 1 ? 'They' : 'They'} will be left out of the next game unless they return to the lobby first.</p>}
+                {reading > 0 && <p className="muted small" style={{ marginTop: 10 }}>{reading} {reading === 1 ? 'player is' : 'players are'} still reading the results. They will be left out of the next game unless they return to the lobby first.</p>}
                 <p className="muted small" style={{ marginTop: 10 }}>
-                  {enough ? 'Everyone ready? Roles are dealt secretly when you start.' : `Waiting for players: ${count} of 4 minimum (the moderator does not count).`}
+                  {enough ? 'Everyone ready? Roles are dealt secretly when you start.' : `Waiting for players: ${count} of 4 minimum${state.gmEnabled ? ' (the moderator does not count)' : ' (you count as a player)'}.`}
                 </p>
               </>
             ) : (
-              <p className="muted" style={{ margin: 0 }}>{state.code ? 'Waiting for the Game Moderator to start the game…' : 'Waiting for the Game Moderator to return to the lobby…'}</p>
+              <p className="muted" style={{ margin: 0 }}>{state.code ? 'Waiting for the host to start the game…' : 'Waiting for the host to return to the lobby…'}</p>
             )}
           </section>
         </div>
