@@ -5,7 +5,7 @@ const URL = process.env.URL || 'http://localhost:3000';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok  -', m); };
 const mk = (name) => { const s = io(URL, { transports: ['websocket'] }); const c = { name, st: null, ev: [], emit: (e, p = {}) => new Promise((r) => s.emit(e, p, r)) }; s.on('state', (x) => { c.st = x; }); s.on('sessionEnded', (p) => c.ev.push(p)); return c; };
-const S = { maxPlayers: 4, roles: ['villager', 'werewolf'], discussionTime: 0, votingTime: 10, nightTime: 15 };
+const S = { maxPlayers: 4, roles: ['villager', 'werewolf'], discussionTime: 0, votingTime: 10, nightTime: 15, phaseDelay: 1 };
 
 (async () => {
   const host = mk('Host');
@@ -48,6 +48,11 @@ const S = { maxPlayers: 4, roles: ['villager', 'werewolf'], discussionTime: 0, v
   ok((await host.emit('startGame')).ok, 'host started the game with 3 others (4 players)');
   await sleep(300);
   const all = [host, ...bots];
+  ok(all.every((c) => c.st.phase === 'REVEAL'), 'everyone first sees the role-card phase (3 seconds)');
+  const left = host.st.endsAt - host.st.serverNow;
+  ok(left > 2000 && left <= 3000, 'the role card lasts about 3 seconds');
+  await sleep(3000);
+  ok(all.every((c) => c.st.phase === 'NIGHT' && c.st.round === 1), 'then the first night starts by itself');
   ok(all.every((c) => c.st.me.role && c.st.me.role !== 'moderator'), 'all 4 players, host included, got a normal role');
   ok(all.every((c) => !c.st.me.isGM && !c.st.gmNotes && !c.st.intel), 'nobody sees moderator tools');
   ok(all.filter((c) => c.st.me.role === 'werewolf').length === 1, 'one werewolf for 4 players');

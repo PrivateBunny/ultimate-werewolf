@@ -2,9 +2,9 @@
 module.exports = {
   MIN_PLAYERS: 4,
   MAX_PLAYERS: 10,
-  DAY_MS: 8000, // "Daytime": morning announcement
+  REVEAL_MS: 3000, // everyone's role card at the start of the game, before the first night
   RESULT_MS: 12000, // "Voting Result" screen
-  NIGHT_END_MS: 10000, // pause after the last role acts, so the moderator can read the log before Daytime
+  // The pause at the end of Daytime, Nighttime and Voting is a room setting (phaseDelay, 1-15 seconds, default 5).
   HUNTER_MS: 20000, // hunter's final shot window
   AFTER_HUNTER_MS: 6000,
 };

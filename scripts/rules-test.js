@@ -20,7 +20,13 @@ function setup(roles) {
 }
 const P = (room, role) => room.players.find((p) => p.role === role && p.id !== room.gmId);
 const V = (room, i) => room.players.filter((p) => p.role === 'villager')[i];
-const act = (room, name, who, payload = {}) => actions[name](room, who, payload);
+// Once every ballot is in the vote waits the phase delay before counting; the tests step over that wait
+// (a separate test below checks the wait itself).
+const act = (room, name, who, payload = {}) => {
+  const r = actions[name](room, who, payload);
+  if (name === 'castVote' && room.voteEnding) advance(room);
+  return r;
+};
 const throws = (fn, re) => assert.throws(fn, (e) => re.test(e.message));
 const step = (room) => room.night && room.night.step;
 // After the last role acts the night waits (NIGHT_END_MS) before daybreak; this skips that wait.
@@ -42,6 +48,7 @@ function toNight(room, votes = {}) { // day -> vote (default: everyone skips) ->
   let guard = 0;
   while (room.phase !== 'NIGHT' && room.phase !== 'ENDED' && guard++ < 20) {
     if (room.pending) hunterTimeout(room);
+    else if (room.phase === 'VOTING' && room.voteEnding) advance(room); // the pause before the count
     else if (room.phase === 'VOTING') {
       room.players.filter((p) => p.alive && p.id !== room.gmId && p.num !== room.exiled).forEach((p) => {
         if (room.phase === 'VOTING') act(room, 'castVote', p, { target: votes[p.num] === p.num ? 0 : votes[p.num] || 0 }); // nobody votes for themselves
@@ -61,8 +68,8 @@ t('night calls roles in the sheet order (Priest, Bodyguard, Werewolves, Witch, S
 });
 
 t('after the last role acts, the night waits before daybreak so the moderator can read the log', () => {
-  const { NIGHT_END_MS } = require('../server/game/constants');
   const room = setup(['werewolf', 'seer', 'villager', 'villager', 'villager']);
+  const NIGHT_END_MS = room.settings.phaseDelay * 1000;
   const victim = V(room, 0);
   act(room, 'wolfVote', P(room, 'werewolf'), { target: victim.num });
   act(room, 'seerCheck', P(room, 'seer'), { target: V(room, 1).num }); // the last role to act
@@ -290,7 +297,7 @@ t('No Vote loses to a bigger vote: the most-voted player is still banished', () 
   act(room2, 'castVote', p2[2], { target: t2.num });
   act(room2, 'castVote', p2[3], { target: 0 });
   act(room2, 'castVote', p2[4], { target: p2[3].num }); // 1 No Vote, 1 stray vote
-  advance(room2); // the timer runs out; the target never voted: that is a No Vote too (2 in all)
+  while (room2.phase === 'VOTING') advance(room2); // time runs out, then the pause; the target never voted: a No Vote too (2 in all)
   assert.strictEqual(room2.result.eliminatedNum, t2.num);
   assert.ok(!t2.alive);
 });
@@ -301,7 +308,7 @@ t('Players who never vote count as No Vote', () => {
   const o = voters6(room, target);
   act(room, 'castVote', o[0], { target: target.num });
   act(room, 'castVote', o[1], { target: target.num }); // 2 votes, the other 4 never vote
-  advance(room);
+  while (room.phase === 'VOTING') advance(room);
   assert.strictEqual(room.result.noVote, 4);
   assert.strictEqual(room.result.eliminatedNum, null);
 });
@@ -328,9 +335,33 @@ t('Skip vote can be taken back, and counts as No Vote when the vote is not skipp
   act(room, 'castVote', all[0], { target: all[1].num }); // changed their mind
   act(room, 'skipVote', all[5]);
   assert.strictEqual(room.phase, 'VOTING');
-  advance(room);
+  while (room.phase === 'VOTING') advance(room);
   assert.strictEqual(room.result.skipped, undefined);
   assert.strictEqual(room.result.eliminatedNum, null);
+});
+
+t('Phase delay: a setting from 1 to 15 seconds (default 5) used at the end of Daytime, Nighttime and Voting', () => {
+  assert.strictEqual(sanitizeSettings({}).phaseDelay, 5);
+  assert.strictEqual(sanitizeSettings({ phaseDelay: 0 }).phaseDelay, 1);
+  assert.strictEqual(sanitizeSettings({ phaseDelay: 99 }).phaseDelay, 15);
+  assert.strictEqual(sanitizeSettings({ phaseDelay: 7 }).phaseDelay, 7);
+  const room = setup(['werewolf', 'villager', 'villager', 'villager', 'villager']);
+  room.settings.phaseDelay = 7;
+  night(room); // daytime hold
+  assert.strictEqual(room.phase, 'DAY');
+  assert.strictEqual(room.endsAt - room.phaseStart, 7000, 'Daytime lasts the delay');
+  while (room.phase !== 'VOTING') advance(room);
+  const players = room.players.filter((p) => p.id !== room.gmId);
+  players.slice(0, -1).forEach((p) => actions.castVote(room, p, { target: 0 }));
+  assert.ok(!room.voteEnding, 'not closed while a ballot is missing');
+  actions.castVote(room, players[players.length - 1], { target: 0 });
+  assert.strictEqual(room.voteEnding, true, 'the last ballot closes the vote');
+  assert.strictEqual(room.phase, 'VOTING', 'but the count waits');
+  assert.strictEqual(room.endsAt - room.phaseStart, 7000);
+  throws(() => actions.castVote(room, players[0], { target: players[1].num }), /closed/);
+  throws(() => actions.skipVote(room, players[0]), /closed/);
+  advance(room);
+  assert.strictEqual(room.phase, 'RESULT');
 });
 
 console.log(`\n${n} rule checks passed.`);

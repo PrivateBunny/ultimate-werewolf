@@ -112,6 +112,7 @@ function view(room, me) {
     return {
       num: p.num, name: p.name, alive: p.alive, connected: p.connected, role, isGM: isGm, isHost: p.id === room.hostId,
       exiled: room.exiled === p.num, muted: room.muted === p.num,
+      voted: room.phase === 'VOTING' && room.votes ? room.votes[p.id] !== undefined : false, // who has cast a ballot (never for whom)
     };
   });
   const chat = room.chat.filter((m) =>
@@ -125,6 +126,7 @@ function view(room, me) {
       myVote: room.votes[me.id] === undefined ? null : room.votes[me.id],
       voted: Object.keys(room.votes).length,
       total: voters(room).length,
+      ending: !!room.voteEnding,
       skip: { count: skipCount(room), max: room.settings.maxPlayers },
       canVote: !gm && me.alive && room.exiled !== me.num,
     };

@@ -12,6 +12,9 @@ export default function PlayerList({ state, act, isLobby }) {
     <li key={p.num} className={p.alive ? '' : 'dead'}>
       <span className="avatar">{p.name[0].toUpperCase()}</span>
       <span className="pname">{p.name}{p.num === state.me.num ? ' (you)' : ''}</span>
+      {state.phase === 'VOTING' && !p.isGM && p.alive && !p.exiled && (
+        <input type="checkbox" className="vote-check" checked={!!p.voted} readOnly disabled aria-label={p.voted ? 'Has voted' : 'Has not voted yet'} title={p.voted ? 'Has voted' : 'Has not voted yet'} />
+      )}
       {p.isGM && <span className="chip" title="Narrates and controls the game">🎙️ Game Moderator</span>}
       {p.isHost && !p.isGM && <span className="chip" title="Runs the room">👑 Host</span>}
       {inGame && !p.isGM && p.role && <span className="chip" title={ROLES[p.role].name}>{ROLES[p.role].emoji} {ROLES[p.role].name}</span>}

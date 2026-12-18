@@ -46,7 +46,7 @@ async function playToEnd(gm, bots) {
   const names = ['A', 'B', 'C', 'D', 'E'];
   const bots = names.map(client);
   const [A, B, C, D, E] = bots;
-  const made = await gm.emit('createRoom', { name: 'Host', settings: { maxPlayers: 6, roles: ['villager', 'werewolf', 'seer'], discussionTime: 15, votingTime: 15, nightTime: 15 } });
+  const made = await gm.emit('createRoom', { name: 'Host', settings: { maxPlayers: 6, roles: ['villager', 'werewolf', 'seer'], discussionTime: 15, votingTime: 15, nightTime: 15, phaseDelay: 1 } });
   const code = made.code;
   gm.ids = { roomId: made.roomId, playerId: made.playerId };
   for (const b of bots) { const r = await b.emit('joinRoom', { code, name: b.name }); b.ids = { roomId: r.roomId, playerId: r.playerId }; }

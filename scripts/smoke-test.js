@@ -73,7 +73,7 @@ async function playGame(n) {
   const gm = client('Moderator');
   gm.isGM = true;
   const ps = Array.from({ length: 10 }, (_, i) => client('P' + (i + 1)));
-  const settings = { maxPlayers: 10, roles, discussionTime: 15, votingTime: 10, nightTime: 15, anonymousVote: true };
+  const settings = { maxPlayers: 10, roles, discussionTime: 15, votingTime: 10, nightTime: 15, phaseDelay: 1, anonymousVote: true };
   const created = await gm.emit('createRoom', { name: 'Moderator', settings });
   ok(created.ok && created.code, 'room created ' + created.code);
   await gm.emit('setLock', { locked: true });
@@ -160,7 +160,7 @@ async function playGame(n) {
   if (errors.length) throw new Error(errors[0]);
   const st = gm.state;
   ok(sawNightCall, 'moderator called roles during the night');
-  ok(sawPause > 8000 && sawPause <= 10000, `night waited ~${Math.round(sawPause / 1000)}s before daytime so the moderator can read the log (skippable)`);
+  ok(sawPause > 500 && sawPause <= 1500, `night waited ~${Math.round(sawPause / 100) / 10}s (the phase delay setting, 1s here) before daytime so the moderator can read the log (skippable)`);
   ok(st.winner === 'village' || st.winner === 'wolves', `game ended in round ${st.round}: ${st.winner} wins${st.tannerWon ? ' (+Tanner)' : ''}`);
   ok(st.players.every((p) => p.role), 'roles revealed at the end');
   ok(st.gmNotes.length > 5, 'moderator log recorded ' + st.gmNotes.length + ' events');

@@ -21,7 +21,7 @@ const WIN_TEXT = {
 
 export default function Game({ state, now, act, onLeave, onBackHome }) {
   const { me, phase } = state;
-  const [showRole, setShowRole] = useState(state.round === 1 && phase === 'NIGHT');
+  const [showRole, setShowRole] = useState(false);
   const P = PHASES[phase];
   const role = ROLES[me.role];
   const total = Math.max(1, (state.endsAt || 0) - state.phaseStart);
@@ -29,7 +29,9 @@ export default function Game({ state, now, act, onLeave, onBackHome }) {
   const secs = Math.ceil(left / 1000);
 
   let panel;
-  if (phase === 'NIGHT') {
+  if (phase === 'REVEAL') {
+    panel = (<><h3>Roles are dealt</h3><p className="announce">Check your role card. The first night begins in <b>{secs}s</b>.</p></>);
+  } else if (phase === 'NIGHT') {
     panel = me.isGM ? (
       <>
         <h3>The village sleeps</h3>
@@ -53,7 +55,7 @@ export default function Game({ state, now, act, onLeave, onBackHome }) {
         <EventList state={state} />
       </>
     );
-  } else if (phase === 'VOTING') panel = <VotingPanel state={state} act={act} />;
+  } else if (phase === 'VOTING') panel = <VotingPanel state={state} act={act} secs={secs} />;
   else if (phase === 'RESULT') {
     panel = (<><ResultPanel state={state} /><EventList state={state} /></>);
   } else {
@@ -77,6 +79,17 @@ export default function Game({ state, now, act, onLeave, onBackHome }) {
 
   return (
     <main className="wrap">
+      {phase === 'REVEAL' && (
+        <div className="reveal" role="dialog" aria-modal="true" aria-label="Your role">
+          <div className="reveal-inner">
+            <div className="reveal-icon">{role.emoji}</div>
+            <div className="reveal-kicker">{me.isGM ? 'You are the' : 'Your role'}</div>
+            <div className="reveal-name">{role.name}</div>
+            <p className="reveal-desc">{role.desc}</p>
+            <p className="reveal-win">{WIN_TEXT[role.team]}</p>
+          </div>
+        </div>
+      )}
       <PhaseSplash phase={phase} round={state.round} quiet={phase === 'RESULT' && !!(state.result && state.result.skipped)} />
       <div className="topbar">
         <span className="brand">Ultimate Werewolf</span>

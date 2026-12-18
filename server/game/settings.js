@@ -11,6 +11,7 @@ function sanitizeSettings(raw = {}) {
     roles: ROLE_ORDER.filter((r) => picked.has(r)),
     discussionTime: Math.round(Number(raw.discussionTime)) === 0 ? 0 : clamp(raw.discussionTime, 15, 120, 120), // 0 = discussion skipped
     votingTime: clamp(raw.votingTime, 10, 120, 45),
+    phaseDelay: clamp(raw.phaseDelay, 1, 15, 5), // pause at the end of Daytime, Nighttime and Voting
     nightTime: clamp(raw.nightTime, 15, 60, 45),
     anonymousVote: !!raw.anonymousVote,
     revealRoles: raw.revealRoles !== false,

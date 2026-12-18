@@ -1,7 +1,9 @@
 // Game flow: phases, the moderator-called night, deaths, voting and win conditions.
 const { ROLES, CALL_ORDER } = require('../../shared/roles');
 const { buildDeck } = require('../../shared/deck');
-const { MIN_PLAYERS, DAY_MS, RESULT_MS, NIGHT_END_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
+const { MIN_PLAYERS, REVEAL_MS, RESULT_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
+
+const delayMs = (room) => room.settings.phaseDelay * 1000; // pause at the end of Daytime, Nighttime and Voting
 const {
   codes, fail, now, shuffle, byId, byNum, playing, alivePlayers, log, gmLog, setPhase, freshRoleState,
   inLobby, parkPlayer, isHost,
@@ -42,7 +44,7 @@ function startGame(room, me) {
   room.round = 0;
   log(room, 'The game begins. The room code and invite link have expired.', 'sys');
   gmLog(room, `Roles dealt: ${players.map((p) => `${p.name} = ${roleName(p.role)}`).join(', ')}.`);
-  enterNight(room);
+  setPhase(room, 'REVEAL', REVEAL_MS); // everyone sees their role card full-screen, then the first night begins
 }
 
 /* ---------- night: the moderator calls each role in order ---------- */
@@ -63,7 +65,7 @@ function enterNight(room) {
     seerResult: null, sorcererResult: null, muteTarget: null, hagTarget: null,
   };
   setPhase(room, 'NIGHT', null);
-  log(room, `Night ${room.round} falls. The village closes its eyes.`, 'night');
+  log(room, `🌙 NIGHTTIME · Night ${room.round} falls. The village closes its eyes.`, 'nightstart');
   gmLog(room, `Night ${room.round} begins. Calling roles in order.`);
   nextStep(room);
 }
@@ -98,14 +100,14 @@ function nextStep(room) {
   }
 }
 
-// Every role has acted. Wait NIGHT_END_MS (or until the moderator skips) before daybreak, so the
+// Every role has acted. Wait the phase delay (or until the moderator skips) before daybreak, so the
 // moderator has time to read the night log.
 function beginDawn(room) {
   const n = room.night;
   n.step = null;
   n.ending = true;
   room.phaseStart = now();
-  room.endsAt = now() + (room.gmId ? NIGHT_END_MS : 1500); // no moderator, nobody needs time to read the log
+  room.endsAt = now() + delayMs(room);
   gmLog(room, 'All roles have acted. Daytime begins shortly.');
 }
 
@@ -169,7 +171,8 @@ function resolveNight(room) {
 
   room.muted = n.muteTarget || null;
   room.exiled = n.hagTarget || null;
-  setPhase(room, 'DAY', DAY_MS);
+  setPhase(room, 'DAY', delayMs(room));
+  log(room, `☀️ DAYTIME · Day ${room.round} begins.`, 'daystart');
   log(room, deaths.length ? 'The sun rises over a shaken village.' : 'The sun rises. Nobody died last night.', 'dawn');
   if (room.muted) log(room, `${byNum(room, room.muted).name} has been silenced for the day.`, 'dawn');
   if (room.exiled) log(room, `${byNum(room, room.exiled).name} is struck by a pox and stays away from the village today.`, 'dawn');
@@ -262,6 +265,7 @@ const voters = (room) => alivePlayers(room).filter((p) => p.num !== room.exiled)
 function enterVoting(room) {
   room.votes = {};
   room.voteOrder = [];
+  room.voteEnding = false;
   setPhase(room, 'VOTING', room.settings.votingTime * 1000);
   log(room, 'Voting begins.', 'sys');
 }
@@ -276,6 +280,7 @@ const skipNeeded = (room) => Math.floor(room.settings.maxPlayers / 2) + 1;
 // More than half of the maximum players chose to skip: no ballots are counted, nobody is banished,
 // and after a short message the night begins.
 function skipVoting(room) {
+  room.voteEnding = false;
   const anon = room.settings.anonymousVote;
   setPhase(room, 'RESULT', SKIP_SHOW_MS);
   room.result = { skipped: true, ballots: [], tally: [], eliminatedNum: null, tie: false, blocked: false, noVote: 0, anonymous: anon, saved: null };
@@ -284,7 +289,16 @@ function skipVoting(room) {
   finishDeaths(room);
 }
 
+// Every ballot is in, or time ran out: lock the votes and wait the phase delay before counting them.
+function closeVoting(room) {
+  room.voteEnding = true;
+  room.phaseStart = now();
+  room.endsAt = now() + delayMs(room);
+  log(room, 'The vote is closed. The ballots are about to be counted.', 'sys');
+}
+
 function resolveVoting(room) {
+  room.voteEnding = false;
   const anon = room.settings.anonymousVote;
   const order = [...room.voteOrder];
   voters(room).forEach((p) => { if (!order.includes(p.id)) order.push(p.id); });
@@ -336,12 +350,13 @@ function advance(room) {
     case 'NIGHT': return room.night && room.night.ending ? resolveNight(room) : endStep(room);
     case 'DAY': return enterDiscussion(room);
     case 'DISCUSSION': return enterVoting(room);
-    case 'VOTING': return resolveVoting(room);
+    case 'VOTING': return room.voteEnding ? resolveVoting(room) : closeVoting(room);
+    case 'REVEAL': return enterNight(room);
     case 'RESULT': return enterNight(room);
     default: return undefined;
   }
 }
 
 module.exports = {
-  startGame, enterNight, finishStep, resolveVoting, skipVoting, skipCount, skipNeeded, killPlayers, finishDeaths, hunterTimeout, advance, voters,
+  startGame, enterNight, finishStep, resolveVoting, closeVoting, skipVoting, skipCount, skipNeeded, killPlayers, finishDeaths, hunterTimeout, advance, voters,
 };

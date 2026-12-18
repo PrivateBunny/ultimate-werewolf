@@ -19,7 +19,7 @@ export default function PhaseSplash({ phase, round, quiet = false }) {
     if (prev.current === phase) return;
     const first = prev.current === null;
     prev.current = phase;
-    if (quietRef.current) return;
+    if (quietRef.current || phase === 'REVEAL') return; // the role card has its own full-screen display
     // After a page refresh, skip the card. At the very start of a game (night 1), show it.
     if (first && !(phase === 'NIGHT' && roundRef.current === 1)) return;
     const id = `${phase}-${roundRef.current}`;

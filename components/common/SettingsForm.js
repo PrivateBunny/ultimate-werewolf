@@ -8,8 +8,8 @@ import RolePicker from '@/components/common/RolePicker';
 import BalanceMeter from '@/components/common/BalanceMeter';
 
 export const DEFAULT_SETTINGS = {
-  maxPlayers: 10, roles: ['villager', 'werewolf', 'seer'],
-  discussionTime: 120, votingTime: 45, nightTime: 45, anonymousVote: false, revealRoles: true,
+  maxPlayers: 10, roles: ['villager', 'werewolf'],
+  discussionTime: 120, votingTime: 45, nightTime: 45, phaseDelay: 5, anonymousVote: false, revealRoles: true,
 };
 
 // Returns a message when the chosen roles do not fit the player limit, otherwise ''.
@@ -51,6 +51,8 @@ export default function SettingsForm({ value, onChange, minPlayers = 4, intro })
         <Range label="Voting time" value={value.votingTime} min={10} max={120} step={5} onChange={(v) => set({ votingTime: v })} format={fmtTime} />
         <Range label="Night time per role call" value={value.nightTime} min={15} max={60} step={5} onChange={(v) => set({ nightTime: v })} format={fmtTime} />
         <p className="muted small">At night each role is called in turn, and each gets this long to act.</p>
+        <Range label="Pause at the end of Daytime, Nighttime and Voting" value={value.phaseDelay} min={1} max={15} step={1} onChange={(v) => set({ phaseDelay: v })} format={(v) => `${v}s`} />
+        <p className="muted small">Gives everyone (and the moderator) a moment to read the log and see the last vote before the game moves on. Default 5 seconds.</p>
         <Switch title="Anonymous vote" hint="The voting result lists voters as Player 1, Player 2… instead of their names." checked={value.anonymousVote} onChange={(v) => set({ anonymousVote: v })} />
         <Switch title="Reveal roles on death" hint="Show a player’s role when they are killed or banished." checked={value.revealRoles} onChange={(v) => set({ revealRoles: v })} />
       </section>
