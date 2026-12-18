@@ -8,7 +8,7 @@ import BalanceMeter from '@/components/common/BalanceMeter';
 import Switch from '@/components/common/Switch';
 import SettingsForm, { settingsError } from '@/components/common/SettingsForm';
 
-export default function Lobby({ state, act, onLeave }) {
+export default function Lobby({ state, act, onLeave, onEndSession }) {
   const { me, settings: s, locked } = state;
   const [origin, setOrigin] = useState('');
   const [copied, setCopied] = useState('');
@@ -43,7 +43,10 @@ export default function Lobby({ state, act, onLeave }) {
     <main className="wrap">
       <div className="topbar">
         <span className="brand">Ultimate Werewolf</span>
-        <button className="btn ghost small" onClick={onLeave}>{state.rematch && me.isHost ? 'End session' : 'Leave room'}</button>
+        <div className="row">
+          <button className="btn ghost small" onClick={onLeave}>{state.rematch && me.isHost ? 'End session' : 'Leave room'}</button>
+          {me.isHost && !state.rematch && <button className="btn end-session small" onClick={onEndSession}>End session</button>}
+        </div>
       </div>
 
       <div className="grid2">

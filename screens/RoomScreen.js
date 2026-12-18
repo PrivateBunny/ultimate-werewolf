@@ -111,6 +111,14 @@ export default function RoomScreen() {
     router.push('/play');
   };
 
+  // Host only: end the session for everyone, at any time. Asks for confirmation first.
+  const endSession = async () => {
+    if (!window.confirm('Are you sure to end this session ?')) return;
+    await emit('endSession');
+    clearSession();
+    router.push('/play');
+  };
+
   const view = shown || state;
   let body;
   if (status === 'connecting') body = (
@@ -128,8 +136,8 @@ export default function RoomScreen() {
       </section></main>
     );
   } else if (status === 'join') body = <JoinCard code={code} info={info} onJoin={join} error={joinError} />;
-  else if (view.phase === 'LOBBY') body = <Lobby state={view} act={act} onLeave={state.rematch ? backHome : leave} />;
-  else body = <Game state={view} now={now} act={act} onLeave={leave} onBackHome={backHome} />;
+  else if (view.phase === 'LOBBY') body = <Lobby state={view} act={act} onLeave={state.rematch ? backHome : leave} onEndSession={endSession} />;
+  else body = <Game state={view} now={now} act={act} onLeave={leave} onBackHome={backHome} onEndSession={endSession} />;
 
   return (
     <div className="theme" data-phase={status === 'playing' ? view.phase : 'LOBBY'}>

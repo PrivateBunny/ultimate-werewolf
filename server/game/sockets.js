@@ -242,6 +242,18 @@ function attach(ioServer) {
       broadcast(room);
     });
 
+    // The host ends the whole session at any time (also mid-game): everyone is sent home and the room is deleted.
+    on('endSession', () => {
+      const { room, player } = ctx();
+      if (!isHost(room, player)) fail('Only the host can end the session.');
+      socket.data.roomId = null;
+      socket.data.playerId = null;
+      room.players.filter((p) => p.id !== player.id && p.connected && p.socketId).forEach((p) => {
+        io.to(p.socketId).emit('sessionEnded', { message: 'The host ended the session.' });
+      });
+      deleteRoom(room);
+    });
+
     on('leave', () => {
       const { room, player } = ctx();
       socket.data.roomId = null;

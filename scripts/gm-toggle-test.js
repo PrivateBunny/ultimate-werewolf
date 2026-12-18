@@ -85,6 +85,20 @@ const S = { maxPlayers: 4, roles: ['villager', 'werewolf'], discussionTime: 0, v
   ok((await host.emit('leaveSession')).ok, 'host went home');
   await sleep(250);
   ok(bots.every((b) => b.ev.length === 1), 'host going home ended the session for the others');
+  // "End session" button: the host can end the session at any time, even mid-game; others cannot
+  console.log('\n--- end session mid-game');
+  const h2 = mk('H2'); const m2 = await h2.emit('createRoom', { name: 'H2', settings: S });
+  const o = [mk('P1'), mk('P2'), mk('P3')];
+  for (const b of o) await b.emit('joinRoom', { code: m2.code, name: b.name });
+  await sleep(150);
+  ok((await h2.emit('setGM', { enabled: false })).ok, 'host plays too');
+  ok((await h2.emit('startGame')).ok, 'game started');
+  await sleep(300);
+  ok(!(await o[0].emit('endSession')).ok, 'a normal player cannot end the session');
+  ok((await h2.emit('endSession')).ok, 'host ended the session during the game');
+  await sleep(250);
+  ok(o.every((b) => b.ev.length === 1), 'everyone else was sent home');
+  ok(!(await o[1].emit('joinRoom', { code: m2.code, name: 'late' })).ok, 'the room no longer exists');
   console.log('\nAll checks passed.');
   process.exit(0);
 })().catch((e) => { console.error(e.message); process.exit(1); });

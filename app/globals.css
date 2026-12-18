@@ -77,6 +77,8 @@ button, input, select { font: inherit; color: inherit; }
 .btn.ghost.sel { border-color: var(--accent); color: var(--accent); }
 .btn.big { padding: 15px 26px; font-size: 1.1rem; }
 .btn.small { padding: 6px 12px; font-size: .85rem; }
+.btn.end-session { background: rgba(229,57,53,.5); border: 1.5px solid #e53935; color: #fff; }
+.btn.end-session:hover { background: rgba(229,57,53,.7); }
 .btn.danger { background: var(--danger); color: #fff; }
 .field { display: block; margin-bottom: 16px; }
 .field > span { display: block; font-weight: 700; margin-bottom: 6px; }

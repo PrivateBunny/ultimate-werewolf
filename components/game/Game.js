@@ -18,7 +18,7 @@ const WIN_TEXT = {
   moderator: 'You do not play. Narrate, keep the game moving, and watch every secret unfold.',
 };
 
-export default function Game({ state, now, act, onLeave, onBackHome }) {
+export default function Game({ state, now, act, onLeave, onBackHome, onEndSession }) {
   const { me, phase } = state;
   const [showRole, setShowRole] = useState(false);
   const P = PHASES[phase];
@@ -96,6 +96,7 @@ export default function Game({ state, now, act, onLeave, onBackHome }) {
             {role.emoji} {role.name}{me.alive ? '' : ' (dead)'}
           </button>
           <button className="btn ghost small" onClick={onLeave}>Home</button>
+          {me.isHost && <button className="btn end-session small" onClick={onEndSession}>End session</button>}
         </div>
       </div>
 
