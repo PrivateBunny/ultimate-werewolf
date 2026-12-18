@@ -104,18 +104,42 @@ export default function Lobby({ state, act, onLeave, onEndSession }) {
               <h3 style={{ margin: 0 }}>Game settings</h3>
               {me.isHost && <button className="btn small" onClick={openEditor}>Edit settings</button>}
             </div>
-            <div className="row" style={{ marginBottom: 12 }}>
-              {s.roles.map((r) => <span key={r} className="chip">{ROLES[r].emoji} {ROLES[r].name}</span>)}
-            </div>
-            <div className="row">
-              <span className="chip">Up to {s.maxPlayers} players</span>
-              <span className="chip">{s.wolves === 'auto' ? 'Werewolves: auto' : `Werewolves: ${s.wolves}`}</span>
-              <span className="chip">{s.discussionTime ? `Discussion ${fmtTime(s.discussionTime)}` : 'No discussion'}</span>
-              <span className="chip">Voting {fmtTime(s.votingTime)}</span>
-              <span className="chip">Night {fmtTime(s.nightTime)} per role</span>
-              <span className="chip">Pauses: day {s.dayDelay}s · night {s.nightDelay}s · vote {s.voteDelay}s · result {s.resultDelay}s</span>
-              <span className="chip">{s.anonymousVote ? 'Anonymous vote' : 'Open vote'}</span>
-              <span className="chip">{s.revealRoles ? 'Roles revealed on death' : 'Roles hidden on death'}</span>
+            <div className="settings-summary">
+              <div>
+                <h4>Room</h4>
+                <ul>
+                  <li>Players: up to {s.maxPlayers}</li>
+                  <li>Werewolves: {s.wolves === 'auto' ? 'Auto' : s.wolves}</li>
+                </ul>
+              </div>
+              <div>
+                <h4>Roles</h4>
+                <ul>{s.roles.map((r) => <li key={r}>{ROLES[r].emoji} {ROLES[r].name}</li>)}</ul>
+              </div>
+              <div>
+                <h4>Player timer</h4>
+                <ul>
+                  <li>Discussion time: {s.discussionTime ? `${s.discussionTime} seconds` : '0 seconds (skipped)'}</li>
+                  <li>Voting time: {s.votingTime} seconds</li>
+                  <li>Night per role: {s.nightTime} seconds</li>
+                </ul>
+              </div>
+              <div>
+                <h4>End phase timer</h4>
+                <ul>
+                  <li>Day: {s.dayDelay} seconds</li>
+                  <li>Night: {s.nightDelay} seconds</li>
+                  <li>Vote: {s.voteDelay} seconds</li>
+                  <li>Result: {s.resultDelay} seconds</li>
+                </ul>
+              </div>
+              <div>
+                <h4>Game balancing</h4>
+                <ul>
+                  <li>Anonymous vote: {s.anonymousVote ? 'ON' : 'OFF'}</li>
+                  <li>Hidden role on death: {s.revealRoles ? 'OFF' : 'ON'}</li>
+                </ul>
+              </div>
             </div>
             <div style={{ marginTop: 16 }}>
               <BalanceMeter roles={s.roles} players={Math.max(count, 4)} wolves={s.wolves} />
