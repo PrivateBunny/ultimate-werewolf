@@ -185,6 +185,20 @@ function attach(ioServer) {
       broadcast(room);
     });
 
+    // Hands the room over to another player in the lobby. While the Game Moderator role is on it travels
+    // with the host (the moderator always runs the room); with the role off only the host seat moves.
+    on('transferHost', ({ num }) => {
+      const { room, player } = ctx();
+      if (!isHost(room, player)) fail('Only the host can hand over the room.');
+      if (!inLobby(room, player)) fail('The host can only be changed in the lobby.');
+      const t = byNum(room, Number(num));
+      if (!t || t.id === player.id) fail('Pick another player.');
+      if (!inLobby(room, t)) fail(`${t.name} is still reading the results and has not returned to the lobby yet.`);
+      room.hostId = t.id;
+      if (room.gmEnabled) room.gmId = t.id;
+      broadcast(room);
+    });
+
     // The host chooses whether to be the Game Moderator (default) or to play like everyone else.
     on('setGM', ({ enabled }) => {
       const { room, player } = ctx();

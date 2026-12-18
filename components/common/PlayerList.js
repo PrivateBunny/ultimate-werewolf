@@ -1,17 +1,49 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 import { ROLES } from '@/shared/roles';
+import useMutes from '@/lib/useMutes';
+
+// Kebab (⋮) menu of one player row in the lobby.
+function PlayerMenu({ p, state, act, muted, toggleMute }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (!ref.current || !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const isMe = p.num === state.me.num;
+  const away = p.inLobby === false;
+  const run = (fn) => () => { setOpen(false); fn(); };
+  const items = [];
+  if (!isMe) items.push(<button key="mute" role="menuitem" onClick={run(() => toggleMute(p.num))}>{muted ? '🔊 Unmute messages' : '🔇 Mute messages'}</button>);
+  if (!isMe && state.me.isHost) {
+    items.push(<button key="host" role="menuitem" disabled={away} onClick={run(() => act('transferHost', { num: p.num }))}>{state.gmEnabled ? '👑 Transfer host & moderator' : '👑 Transfer host'}</button>);
+    items.push(<button key="kick" role="menuitem" className="danger" onClick={run(() => act('kick', { num: p.num }))}>🚪 Kick</button>);
+  }
+  if (!isMe && state.me.isGM && !state.me.isHost) items.push(<button key="gm" role="menuitem" disabled={away} onClick={run(() => act('transferGM', { num: p.num }))}>🎙️ Transfer moderator</button>);
+  if (!items.length) return <span className="kebab-gap" />;
+  return (
+    <span className="kebab" ref={ref}>
+      <button className="kebab-btn" aria-label={`Options for ${p.name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋮</button>
+      {open && <div className="kebab-menu" role="menu">{items}</div>}
+    </span>
+  );
+}
 
 export default function PlayerList({ state, act, isLobby }) {
   const inGame = state.phase !== 'LOBBY';
   const gm = state.players.find((p) => p.isGM);
   const players = state.players.filter((p) => !p.isGM);
   const alive = players.filter((p) => p.alive).length;
-  const amHost = state.me.isHost;
+  const { muted, toggle } = useMutes();
 
   const row = (p) => (
     <li key={p.num} className={p.alive ? '' : 'dead'}>
       <span className="avatar">{p.name[0].toUpperCase()}</span>
-      <span className="pname">{p.name}{p.num === state.me.num ? ' (you)' : ''}</span>
+      <span className="pname">{p.name}{p.num === state.me.num ? ' (you)' : ''}{muted.includes(p.num) && <span title="You muted this player"> 🔇</span>}</span>
       {state.phase === 'VOTING' && !p.isGM && p.alive && !p.exiled && (
         <input type="checkbox" className="vote-check" checked={!!p.voted} readOnly disabled aria-label={p.voted ? 'Has voted' : 'Has not voted yet'} title={p.voted ? 'Has voted' : 'Has not voted yet'} />
       )}
@@ -23,12 +55,7 @@ export default function PlayerList({ state, act, isLobby }) {
       {p.muted && <span className="chip" title="Silenced by the Spellcaster">🤐 Silenced</span>}
       {!p.isGM && p.inLobby === false && <span className="chip" title="Has not returned to the lobby yet">📖 Reading results</span>}
       <span className={`dot${p.connected ? '' : ' off'}`} title={p.connected ? 'Online' : 'Offline'} />
-      {isLobby && amHost && p.num !== state.me.num && (
-        <>
-          {state.gmEnabled && <button className="btn ghost small" disabled={p.inLobby === false} onClick={() => act('transferGM', { num: p.num })} title="Hand over the Game Moderator role">Make moderator</button>}
-          <button className="btn ghost small" onClick={() => act('kick', { num: p.num })}>Remove</button>
-        </>
-      )}
+      {isLobby && <PlayerMenu p={p} state={state} act={act} muted={muted.includes(p.num)} toggleMute={toggle} />}
     </li>
   );
 

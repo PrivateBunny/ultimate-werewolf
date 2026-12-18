@@ -1,4 +1,5 @@
 'use client';
+import useMutes from '@/lib/useMutes';
 import { useEffect, useRef, useState } from 'react';
 
 export function chatChannel(state) {
@@ -21,8 +22,10 @@ export default function Chat({ state, act }) {
   const [text, setText] = useState('');
   const box = useRef(null);
   const ch = chatChannel(state);
+  const { muted } = useMutes();
+  const msgs = state.chat.filter((m) => !muted.includes(m.num));
 
-  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [state.chat.length]);
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [msgs.length]);
 
   const send = (e) => {
     e.preventDefault();
@@ -35,8 +38,8 @@ export default function Chat({ state, act }) {
     <section className="card chat">
       <h3>{ch.label}</h3>
       <div className="msgs" ref={box} aria-live="polite">
-        {state.chat.length === 0 && <p className="muted small">No messages yet.</p>}
-        {state.chat.map((m) => (
+        {msgs.length === 0 && <p className="muted small">No messages yet.</p>}
+        {msgs.map((m) => (
           <div key={m.id} className={`msg ${m.channel}`}>
             <b>{m.channel === 'wolves' ? '🐺 ' : m.channel === 'dead' ? '💀 ' : m.channel === 'gm' ? '🎙️ ' : ''}{m.name}</b>{m.text}
           </div>

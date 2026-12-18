@@ -260,3 +260,14 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 @keyframes reveal-bg { 0% { opacity: 0; } 14%, 84% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes reveal-in { 0% { opacity: 0; transform: scale(.94); } 18% { opacity: 1; transform: scale(1); } 84% { opacity: 1; transform: scale(1.015); } 100% { opacity: 0; transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .reveal-inner { animation: none; } }
+
+/* Player kebab menu (lobby) */
+.kebab { position: relative; flex: none; }
+.kebab-gap { width: 32px; flex: none; }
+.kebab-btn { background: transparent; border: 0; color: inherit; font-size: 1.3rem; line-height: 1; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; }
+.kebab-btn:hover, .kebab-btn[aria-expanded="true"] { background: var(--surface2); }
+.kebab-menu { position: absolute; right: 0; top: 100%; z-index: 30; min-width: 210px; background: var(--surface2); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 2px; }
+.kebab-menu button { background: transparent; border: 0; color: inherit; text-align: left; padding: 9px 10px; border-radius: 8px; cursor: pointer; font: inherit; white-space: nowrap; }
+.kebab-menu button:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+.kebab-menu button:disabled { opacity: .45; cursor: not-allowed; }
+.kebab-menu button.danger { color: #ff8a80; }

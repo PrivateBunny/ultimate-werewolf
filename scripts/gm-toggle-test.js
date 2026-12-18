@@ -85,6 +85,23 @@ const S = { maxPlayers: 4, roles: ['villager', 'werewolf'], discussionTime: 0, v
   ok((await host.emit('leaveSession')).ok, 'host went home');
   await sleep(250);
   ok(bots.every((b) => b.ev.length === 1), 'host going home ended the session for the others');
+  // kebab menu: transfer host
+  console.log('\n--- transfer host');
+  const h3 = mk('H3'); const m3 = await h3.emit('createRoom', { name: 'H3', settings: S });
+  const q = [mk('Q1'), mk('Q2')];
+  for (const b of q) await b.emit('joinRoom', { code: m3.code, name: b.name });
+  await sleep(150);
+  ok(!(await q[0].emit('transferHost', { num: q[1].st.me.num })).ok, 'a normal player cannot transfer the host');
+  ok((await h3.emit('transferHost', { num: q[0].st.me.num })).ok, 'host handed the room over (moderator on: the role travels with it)');
+  await sleep(150);
+  ok(q[0].st.me.isHost && q[0].st.me.isGM && !h3.st.me.isHost && !h3.st.me.isGM, 'new host is also the moderator');
+  ok((await q[0].emit('setGM', { enabled: false })).ok, 'new host switches the moderator off');
+  ok((await q[0].emit('transferHost', { num: h3.st.me.num })).ok, 'host transferred with the moderator off');
+  await sleep(150);
+  ok(h3.st.me.isHost && !h3.st.me.isGM && !q[0].st.me.isHost && q[0].st.gmEnabled === false, 'only the host seat moved; still no moderator');
+  ok((await h3.emit('kick', { num: q[1].st.me.num })).ok, 'host can kick');
+  await h3.emit('endSession');
+
   // "End session" button: the host can end the session at any time, even mid-game; others cannot
   console.log('\n--- end session mid-game');
   const h2 = mk('H2'); const m2 = await h2.emit('createRoom', { name: 'H2', settings: S });
