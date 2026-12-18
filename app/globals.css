@@ -34,6 +34,17 @@
   --ink: #f8ecce; --muted: #c9b78d; --line: rgba(248, 236, 206, .18);
   --accent: #f3c24f; --accent-ink: #231d12;
 }
+/* Game over: green when the village wins, red when the werewolves win (the whole screen re-colors). */
+.theme[data-phase='ENDED'][data-winner='village'] {
+  --bg: #12281f; --bg2: #1d3a2d; --surface: #1a3327; --surface2: #244436;
+  --ink: #e8f6e6; --muted: #a8cdb2; --line: rgba(232, 246, 230, .18);
+  --accent: #7fe0a8; --accent-ink: #0f2218;
+}
+.theme[data-phase='ENDED'][data-winner='werewolf'], .theme[data-phase='ENDED'][data-winner='wolves'] {
+  --bg: #2b1115; --bg2: #451920; --surface: #3a1a1f; --surface2: #4f232b;
+  --ink: #f8e5da; --muted: #d9aaa0; --line: rgba(248, 229, 218, .18);
+  --accent: #ff6b57; --accent-ink: #2b1115;
+}
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }

@@ -140,7 +140,7 @@ export default function RoomScreen() {
   else body = <Game state={view} now={now} act={act} onLeave={leave} onBackHome={backHome} onEndSession={endSession} />;
 
   return (
-    <div className="theme" data-phase={status === 'playing' ? view.phase : 'LOBBY'}>
+    <div className="theme" data-phase={status === 'playing' ? view.phase : 'LOBBY'} data-winner={status === 'playing' && view.phase === 'ENDED' ? view.winner : undefined}>
       {body}
       {status === 'playing' && <PhaseSplash splash={splash} />}
       {toast && <div className="toast" role="alert">{toast}</div>}
