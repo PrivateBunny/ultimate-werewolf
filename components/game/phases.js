@@ -1,6 +1,5 @@
 // Labels for each game state. `title` and `sub` are shown by the full-screen transition (PhaseSplash).
 export const PHASES = {
-  REVEAL: { label: 'Your role', icon: '🎭', title: 'YOUR ROLE', sub: 'Remember it well' },
   NIGHT: { label: 'Nighttime', icon: '🌙', title: 'NIGHTTIME', sub: 'The village closes its eyes' },
   DAY: { label: 'Daytime', icon: '☀️', title: 'DAYTIME', sub: 'The sun rises' },
   DISCUSSION: { label: 'Discussion', icon: '💬', title: 'DISCUSSION', sub: 'Who is lying?' },

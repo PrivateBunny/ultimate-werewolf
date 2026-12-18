@@ -12,6 +12,9 @@ const GAP_MS = 2000;
 const FADE_OUT_MS = 1000;
 const TOTAL_MS = FADE_IN_MS + GAP_MS + FADE_OUT_MS;
 const HIDDEN_MS = FADE_IN_MS + GAP_MS; // time the new phase runs before anyone can see it
+// At the start of the game everyone first sees their role full-screen for REVEAL_MS; then the NIGHTTIME card
+// fades in OVER the role screen (so the role screen is covered, not faded out), and plays as usual.
+const REVEAL_MS = 5000;
 const SPLASH_PHASES = ['NIGHT', 'DAY', 'DISCUSSION', 'VOTING', 'ENDED']; // phases that get the transition
 
-module.exports = { FADE_IN_MS, GAP_MS, FADE_OUT_MS, TOTAL_MS, HIDDEN_MS, SPLASH_PHASES };
+module.exports = { REVEAL_MS, FADE_IN_MS, GAP_MS, FADE_OUT_MS, TOTAL_MS, HIDDEN_MS, SPLASH_PHASES };

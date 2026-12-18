@@ -232,7 +232,7 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 /* state-change title card: fades in over the old screen, stays opaque while the screen changes underneath,
    then fades out (see components/game/useStageTransition.js). Total 4s = shared/transition.js TOTAL_MS:
    0-25% fade in (1s), 25-75% fully opaque (the 2s gap), 75-100% fade out (1s). */
-.splash { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; text-align: center;
+.splash { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; text-align: center;
   background: var(--scene-bg, #1f1b3f); /* every card has its own opaque scene (below); it never follows the screen theme, which changes at 1s */
   animation: splash-seq 4s linear both; }
 /* One scene per card: its own background and its own text colors, independent of the game theme. */
@@ -302,8 +302,8 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 
 /* full-screen role card at the start of the game: fades in, holds, fades out by itself after 3 seconds */
 .reveal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; text-align: center; padding: 24px; pointer-events: none;
-  background: radial-gradient(900px 560px at 50% 40%, var(--bg2), var(--bg)); animation: reveal-bg 3s ease both; }
-.reveal-inner { max-width: 640px; animation: reveal-in 3s cubic-bezier(.2, .7, .2, 1) both; }
+  background: radial-gradient(900px 560px at 50% 40%, var(--bg2), var(--bg)); animation: reveal-bg 5s ease both; }
+.reveal-inner { max-width: 640px; animation: reveal-in 5s cubic-bezier(.2, .7, .2, 1) both; }
 .reveal-icon { font-size: clamp(4rem, 20vw, 8rem); line-height: 1; }
 .reveal-kicker { margin-top: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); font-size: clamp(.8rem, 2.6vw, 1rem); }
 .reveal-name { font-family: 'Fraunces', Georgia, serif; font-weight: 800; color: var(--accent); font-size: clamp(2.6rem, 11vw, 5.5rem); line-height: 1.05; margin: 6px 0 14px; text-shadow: 0 0 40px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -312,8 +312,8 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .reveal[data-team='village'] { --bg: #0f2a1e; --bg2: #1f4a35; --muted: #a8cdb2; --accent: #7fe0a8; color: #e8f6e6; }
 .reveal[data-team='wolves'] { --bg: #2b0d12; --bg2: #4f1a22; --muted: #d9aaa0; --accent: #ff6b57; color: #f8e5da; }
 .reveal[data-team='other'] { --bg: #1d1f22; --bg2: #3b3f45; --muted: #b4b9c0; --accent: #e3e6ea; color: #eef0f2; }
-@keyframes reveal-bg { 0% { opacity: 0; } 14%, 84% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes reveal-in { 0% { opacity: 0; transform: scale(.94); } 18% { opacity: 1; transform: scale(1); } 84% { opacity: 1; transform: scale(1.015); } 100% { opacity: 0; transform: scale(1.03); } }
+@keyframes reveal-bg { 0% { opacity: 0; } 14%, 100% { opacity: 1; } } /* 5s: fades in 0.7s, then stays; the NIGHTTIME card covers it */
+@keyframes reveal-in { 0% { opacity: 0; transform: scale(.94); } 14% { opacity: 1; transform: scale(1); } 100% { opacity: 1; transform: scale(1.02); } }
 @media (prefers-reduced-motion: reduce) { .reveal-inner { animation: none; } }
 
 /* Player kebab menu (lobby) */

@@ -48,11 +48,9 @@ const S = { maxPlayers: 4, roles: ['villager', 'werewolf'], discussionTime: 0, v
   ok((await host.emit('startGame')).ok, 'host started the game with 3 others (4 players)');
   await sleep(300);
   const all = [host, ...bots];
-  ok(all.every((c) => c.st.phase === 'REVEAL'), 'everyone first sees the role-card phase (3 seconds)');
+  ok(all.every((c) => c.st.phase === 'NIGHT' && c.st.round === 1), 'there is no separate reveal phase: the game goes straight to night 1');
   const left = host.st.endsAt - host.st.serverNow;
-  ok(left > 2000 && left <= 3000, 'the role card lasts about 3 seconds');
-  await sleep(3000);
-  ok(all.every((c) => c.st.phase === 'NIGHT' && c.st.round === 1), 'then the first night starts by itself');
+  ok(left > 15000 + 8000 - 1000 && left <= 15000 + 8000, 'the first role call timer also covers the 5s role reveal + the 3s hidden part of the NIGHTTIME card (15s + 8s)');
   ok(all.every((c) => c.st.me.role && c.st.me.role !== 'moderator'), 'all 4 players, host included, got a normal role');
   ok(all.every((c) => !c.st.me.isGM && !c.st.gmNotes && !c.st.intel), 'nobody sees moderator tools');
   ok(all.filter((c) => c.st.me.role === 'werewolf').length === 1, 'one werewolf for 4 players');

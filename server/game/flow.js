@@ -45,7 +45,7 @@ function startGame(room, me) {
   room.round = 0;
   log(room, 'The game begins. The room code and invite link have expired.', 'sys');
   gmLog(room, `Roles dealt: ${players.map((p) => `${p.name} = ${roleName(p.role)}`).join(', ')}.`);
-  setPhase(room, 'REVEAL', REVEAL_MS); // everyone sees their role card full-screen, then the first night begins
+  enterNight(room); // the browsers show the role card for REVEAL_MS first, then the NIGHTTIME card (the first night's timer covers both)
 }
 
 /* ---------- night: the moderator calls each role in order ---------- */
@@ -62,7 +62,8 @@ function enterNight(room) {
     order: CALL_ORDER.filter((r) => r !== 'cupid' || room.round === 1),
     idx: -1, step: null, done: {},
     wolvesBlocked, wolfVotes: {}, wolfTarget: null, wolfLocked: false,
-    intro: true, // the first timer of the night also covers the title-card transition (see shared/transition.js)
+    // the first timer of the night also covers the title-card transition (see shared/transition.js); the very first night also covers the role reveal
+    intro: true, introMs: HIDDEN_MS + (room.round === 1 ? REVEAL_MS : 0),
     cupidPair: null, priestTarget: null, bodyguardTarget: null, witchAction: null,
     seerResult: null, sorcererResult: null, muteTarget: null, hagTarget: null,
   };
@@ -96,7 +97,7 @@ function nextStep(room) {
     }
     n.step = step;
     room.phaseStart = now();
-    room.endsAt = now() + room.settings.nightTime * 1000 + (n.intro ? HIDDEN_MS : 0);
+    room.endsAt = now() + room.settings.nightTime * 1000 + (n.intro ? n.introMs : 0);
     n.intro = false;
     gmLog(room, `${ROLES[step].emoji} Calling the ${roleName(step)} (${names(holders(room, step))}).`);
     return undefined;
@@ -110,7 +111,7 @@ function beginDawn(room) {
   n.step = null;
   n.ending = true;
   room.phaseStart = now();
-  room.endsAt = notBeforeSplashEnds(room, now() + delayMs(room) + (n.intro ? HIDDEN_MS : 0));
+  room.endsAt = notBeforeSplashEnds(room, now() + delayMs(room) + (n.intro ? n.introMs : 0));
   n.intro = false;
   gmLog(room, 'All roles have acted. Daytime begins shortly.');
 }
@@ -355,7 +356,6 @@ function advance(room) {
     case 'DAY': return enterDiscussion(room);
     case 'DISCUSSION': return enterVoting(room);
     case 'VOTING': return room.voteEnding ? resolveVoting(room) : closeVoting(room);
-    case 'REVEAL': return enterNight(room);
     case 'RESULT': return enterNight(room);
     default: return undefined;
   }

@@ -1,5 +1,6 @@
 'use client';
 import useStageTransition from '@/components/game/useStageTransition';
+import RoleReveal from '@/components/game/RoleReveal';
 import PhaseSplash from '@/components/game/PhaseSplash';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -17,7 +18,7 @@ export default function RoomScreen() {
   const [status, setStatus] = useState('connecting'); // connecting | join | playing | kicked | blocked
   const [notice, setNotice] = useState({ title: '', text: '' }); // text for the kicked / blocked / session-ended cards
   const [state, setState] = useState(null);
-  const { shown, splash } = useStageTransition(state); // the screen the player sees lags the server by the transition
+  const { shown, splash, reveal } = useStageTransition(state); // the screen the player sees lags the server by the transition
   const [info, setInfo] = useState(null);
   const [joinError, setJoinError] = useState('');
   const [toast, setToast] = useState('');
@@ -142,7 +143,7 @@ export default function RoomScreen() {
   return (
     <div className="theme" data-phase={status === 'playing' ? view.phase : 'LOBBY'} data-winner={status === 'playing' && view.phase === 'ENDED' ? view.winner : undefined}>
       {body}
-      {status === 'playing' && <PhaseSplash splash={splash} />}
+      {status === 'playing' && <><RoleReveal reveal={reveal} /><PhaseSplash splash={splash} /></>}
       {toast && <div className="toast" role="alert">{toast}</div>}
     </div>
   );

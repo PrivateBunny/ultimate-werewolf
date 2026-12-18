@@ -10,13 +10,8 @@ import VotingPanel from './VotingPanel';
 import ResultPanel from './ResultPanel';
 import HunterBox from './HunterBox';
 import GmPanel from './GmPanel';
+import { WIN_TEXT } from './RoleReveal';
 
-const WIN_TEXT = {
-  wolves: 'You win when the werewolves equal or outnumber everyone else.',
-  village: 'You win when every werewolf is gone.',
-  other: 'You win only if you are killed. The other teams can still win too.',
-  moderator: 'You do not play. Narrate, keep the game moving, and watch every secret unfold.',
-};
 
 export default function Game({ state, now, act, onLeave, onBackHome, onEndSession }) {
   const { me, phase } = state;
@@ -28,9 +23,7 @@ export default function Game({ state, now, act, onLeave, onBackHome, onEndSessio
   const secs = Math.ceil(left / 1000);
 
   let panel;
-  if (phase === 'REVEAL') {
-    panel = (<><h3>Roles are dealt</h3><p className="announce">Check your role card. The first night begins in <b>{secs}s</b>.</p></>);
-  } else if (phase === 'NIGHT') {
+  if (phase === 'NIGHT') {
     panel = me.isGM ? (
       <>
         <h3>The village sleeps</h3>
@@ -78,17 +71,6 @@ export default function Game({ state, now, act, onLeave, onBackHome, onEndSessio
 
   return (
     <main className="wrap">
-      {phase === 'REVEAL' && (
-        <div className="reveal" data-team={role.team} role="dialog" aria-modal="true" aria-label="Your role">
-          <div className="reveal-inner">
-            <div className="reveal-icon">{role.emoji}</div>
-            <div className="reveal-kicker">{me.isGM ? 'You are the' : 'Your role'}</div>
-            <div className="reveal-name">{role.name}</div>
-            <p className="reveal-desc">{role.desc}</p>
-            <p className="reveal-win">{WIN_TEXT[role.team]}</p>
-          </div>
-        </div>
-      )}
       <div className="topbar">
         <span className="brand">Ultimate Werewolf</span>
         <div className="row">
