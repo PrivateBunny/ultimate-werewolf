@@ -309,6 +309,9 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .reveal-name { font-family: 'Fraunces', Georgia, serif; font-weight: 800; color: var(--accent); font-size: clamp(2.6rem, 11vw, 5.5rem); line-height: 1.05; margin: 6px 0 14px; text-shadow: 0 0 40px color-mix(in srgb, var(--accent) 45%, transparent); }
 .reveal-desc { font-size: clamp(1.05rem, 3.4vw, 1.5rem); margin: 0 0 10px; }
 .reveal-win { color: var(--muted); font-size: clamp(.9rem, 2.8vw, 1.1rem); margin: 0; }
+.reveal[data-team='village'] { --bg: #0f2a1e; --bg2: #1f4a35; --muted: #a8cdb2; --accent: #7fe0a8; color: #e8f6e6; }
+.reveal[data-team='wolves'] { --bg: #2b0d12; --bg2: #4f1a22; --muted: #d9aaa0; --accent: #ff6b57; color: #f8e5da; }
+.reveal[data-team='other'] { --bg: #1d1f22; --bg2: #3b3f45; --muted: #b4b9c0; --accent: #e3e6ea; color: #eef0f2; }
 @keyframes reveal-bg { 0% { opacity: 0; } 14%, 84% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes reveal-in { 0% { opacity: 0; transform: scale(.94); } 18% { opacity: 1; transform: scale(1); } 84% { opacity: 1; transform: scale(1.015); } 100% { opacity: 0; transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .reveal-inner { animation: none; } }

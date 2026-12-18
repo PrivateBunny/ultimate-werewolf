@@ -79,7 +79,7 @@ export default function Game({ state, now, act, onLeave, onBackHome, onEndSessio
   return (
     <main className="wrap">
       {phase === 'REVEAL' && (
-        <div className="reveal" role="dialog" aria-modal="true" aria-label="Your role">
+        <div className="reveal" data-team={role.team} role="dialog" aria-modal="true" aria-label="Your role">
           <div className="reveal-inner">
             <div className="reveal-icon">{role.emoji}</div>
             <div className="reveal-kicker">{me.isGM ? 'You are the' : 'Your role'}</div>
