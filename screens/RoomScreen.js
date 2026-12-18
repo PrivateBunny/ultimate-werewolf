@@ -1,4 +1,6 @@
 'use client';
+import useStageTransition from '@/components/game/useStageTransition';
+import PhaseSplash from '@/components/game/PhaseSplash';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -15,6 +17,7 @@ export default function RoomScreen() {
   const [status, setStatus] = useState('connecting'); // connecting | join | playing | kicked | blocked
   const [notice, setNotice] = useState({ title: '', text: '' }); // text for the kicked / blocked / session-ended cards
   const [state, setState] = useState(null);
+  const { shown, splash } = useStageTransition(state); // the screen the player sees lags the server by the transition
   const [info, setInfo] = useState(null);
   const [joinError, setJoinError] = useState('');
   const [toast, setToast] = useState('');
@@ -108,6 +111,7 @@ export default function RoomScreen() {
     router.push('/play');
   };
 
+  const view = shown || state;
   let body;
   if (status === 'connecting') body = (
     <main className="wrap">
@@ -124,12 +128,13 @@ export default function RoomScreen() {
       </section></main>
     );
   } else if (status === 'join') body = <JoinCard code={code} info={info} onJoin={join} error={joinError} />;
-  else if (state.phase === 'LOBBY') body = <Lobby state={state} act={act} onLeave={state.rematch ? backHome : leave} />;
-  else body = <Game state={state} now={now} act={act} onLeave={leave} onBackHome={backHome} />;
+  else if (view.phase === 'LOBBY') body = <Lobby state={view} act={act} onLeave={state.rematch ? backHome : leave} />;
+  else body = <Game state={view} now={now} act={act} onLeave={leave} onBackHome={backHome} />;
 
   return (
-    <div className="theme" data-phase={status === 'playing' ? state.phase : 'LOBBY'}>
+    <div className="theme" data-phase={status === 'playing' ? view.phase : 'LOBBY'}>
       {body}
+      {status === 'playing' && <PhaseSplash splash={splash} />}
       {toast && <div className="toast" role="alert">{toast}</div>}
     </div>
   );

@@ -5,6 +5,7 @@ const { sanitizeSettings } = require('../server/game/settings');
 const { addPlayer } = require('../server/game/store');
 const { enterNight, advance, hunterTimeout } = require('../server/game/flow');
 const { actions } = require('../server/game/actions');
+const { HIDDEN_MS, TOTAL_MS } = require('../shared/transition');
 
 function setup(roles) {
   const room = {
@@ -349,7 +350,7 @@ t('Phase delay: a setting from 1 to 15 seconds (default 5) used at the end of Da
   room.settings.phaseDelay = 7;
   night(room); // daytime hold
   assert.strictEqual(room.phase, 'DAY');
-  assert.strictEqual(room.endsAt - room.phaseStart, 7000, 'Daytime lasts the delay');
+  assert.strictEqual(room.endsAt - room.phaseStart, 7000 + HIDDEN_MS, 'Daytime lasts the delay, plus the time its title card hides it');
   while (room.phase !== 'VOTING') advance(room);
   const players = room.players.filter((p) => p.id !== room.gmId);
   players.slice(0, -1).forEach((p) => actions.castVote(room, p, { target: 0 }));
@@ -362,6 +363,18 @@ t('Phase delay: a setting from 1 to 15 seconds (default 5) used at the end of Da
   throws(() => actions.skipVote(room, players[0]), /closed/);
   advance(room);
   assert.strictEqual(room.phase, 'RESULT');
+});
+
+t('Title-card transition: the new phase\'s timer starts after the card hides it, and a phase never ends before its card finishes', () => {
+  const room = setup(['werewolf', 'villager', 'villager', 'villager', 'villager']);
+  enterNight(room);
+  assert.strictEqual(room.endsAt - room.phaseStart, room.settings.nightTime * 1000 + HIDDEN_MS, 'first night timer includes the 3s the card hides it');
+  while (room.phase !== 'VOTING') advance(room);
+  assert.strictEqual(room.endsAt - room.phaseStart, room.settings.votingTime * 1000 + HIDDEN_MS);
+  room.settings.phaseDelay = 1;
+  room.players.filter((p) => p.id !== room.gmId).forEach((p) => actions.castVote(room, p, { target: 0 })); // everyone votes at once
+  assert.ok(room.voteEnding);
+  assert.ok(room.endsAt - room.splashAt >= TOTAL_MS, 'the vote count waits for the VOTING card to finish (>= 4s after the phase began)');
 });
 
 console.log(`\n${n} rule checks passed.`);

@@ -1,5 +1,6 @@
 // In-memory state and small helpers shared by every other game module.
 const crypto = require('crypto');
+const { HIDDEN_MS, TOTAL_MS, SPLASH_PHASES } = require('../../shared/transition');
 
 const rooms = new Map(); // roomId -> room
 const codes = new Map(); // joinable code -> roomId (removed when the game starts)
@@ -73,12 +74,19 @@ function addPlayer(room, name, socketId) {
   return p;
 }
 
+// A phase that gets the title-card transition is hidden at first, so its timer starts HIDDEN_MS later:
+// players still get the full time with the screen visible (see shared/transition.js).
 function setPhase(room, phase, ms) {
   room.phase = phase;
   room.phaseStart = now();
-  room.endsAt = ms ? now() + ms : null;
+  if (SPLASH_PHASES.includes(phase)) room.splashAt = now();
+  room.endsAt = ms ? now() + ms + (SPLASH_PHASES.includes(phase) ? HIDDEN_MS : 0) : null;
 }
 
+
+// A phase should not end before its own title-card transition has finished playing, or the next phase
+// would start while the card for this one is still on screen. Used for early endings (everyone acted / voted).
+const notBeforeSplashEnds = (room, at) => Math.max(at, (room.splashAt || 0) + TOTAL_MS);
 
 function deleteRoom(room) {
   if (codes.get(room.code) === room.id) codes.delete(room.code); // never drop another room's code
@@ -109,5 +117,5 @@ function parkPlayer(room, p, message) {
 module.exports = {
   rooms, codes, ctx, UserError, fail, now, uid, clamp, cleanName, genCode, shuffle,
   byId, byNum, aliveByNum, alivePlayers, playing, log, gmLog, addPlayer, freshRoleState, setPhase, deleteRoom,
-  inLobby, lobbyMembers, parkPlayer, isHost, capacity,
+  inLobby, lobbyMembers, parkPlayer, isHost, capacity, notBeforeSplashEnds,
 };

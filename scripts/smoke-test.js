@@ -160,7 +160,7 @@ async function playGame(n) {
   if (errors.length) throw new Error(errors[0]);
   const st = gm.state;
   ok(sawNightCall, 'moderator called roles during the night');
-  ok(sawPause > 500 && sawPause <= 1500, `night waited ~${Math.round(sawPause / 100) / 10}s (the phase delay setting, 1s here) before daytime so the moderator can read the log (skippable)`);
+  ok(sawPause > 500 && sawPause <= 4500, `night waited ~${Math.round(sawPause / 100) / 10}s before daytime (at least the phase delay, 1s here, and never before the NIGHTTIME card has finished)`);
   ok(st.winner === 'village' || st.winner === 'wolves', `game ended in round ${st.round}: ${st.winner} wins${st.tannerWon ? ' (+Tanner)' : ''}`);
   ok(st.players.every((p) => p.role), 'roles revealed at the end');
   ok(st.gmNotes.length > 5, 'moderator log recorded ' + st.gmNotes.length + ' events');

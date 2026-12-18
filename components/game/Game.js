@@ -10,7 +10,6 @@ import VotingPanel from './VotingPanel';
 import ResultPanel from './ResultPanel';
 import HunterBox from './HunterBox';
 import GmPanel from './GmPanel';
-import PhaseSplash from './PhaseSplash';
 
 const WIN_TEXT = {
   wolves: 'You win when the werewolves equal or outnumber everyone else.',
@@ -90,7 +89,6 @@ export default function Game({ state, now, act, onLeave, onBackHome }) {
           </div>
         </div>
       )}
-      <PhaseSplash phase={phase} round={state.round} quiet={phase === 'RESULT' && !!(state.result && state.result.skipped)} />
       <div className="topbar">
         <span className="brand">Ultimate Werewolf</span>
         <div className="row">

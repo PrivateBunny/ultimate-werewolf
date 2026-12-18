@@ -75,7 +75,7 @@ Run `npm run test:smoke` (with the server running) to play a scripted game end t
       lobby/Lobby.js           waiting room (code, invite link, lock, start)
       game/                    Game (layout) + NightPanel (player abilities), GmPanel (moderator),
                                VotingPanel, ResultPanel, HunterBox, EventList, phases,
-                               PhaseSplash (full-screen NIGHTTIME / DAYTIME... title card on each state change)
+                               PhaseSplash (HTML/CSS title card: 1s fade-in over the old screen, 2s opaque gap while the screen changes underneath, 1s fade-out; timing in shared/transition.js)
       room/JoinCard.js         join form for invite links
     lib/                     Browser helpers: socket.js, session.js (name + saved room), format.js
     shared/roles.js          Roles imported from Werewolf.xlsx + night CALL_ORDER (edit roles here)
