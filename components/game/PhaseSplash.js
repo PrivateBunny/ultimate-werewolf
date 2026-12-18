@@ -9,6 +9,7 @@ const FALLBACK_MS = 3500; // safety net in case the CSS animation never fires it
 // animation ends. Edit the look in globals.css (.splash) and the wording in phases.js.
 export default function PhaseSplash({ phase, round, quiet = false }) {
   const [splash, setSplash] = useState(null);
+  const [badImgs, setBadImgs] = useState({}); // pictures that failed to load: fall back to the text card
   const prev = useRef(null);
   const roundRef = useRef(round);
   roundRef.current = round;
@@ -33,10 +34,10 @@ export default function PhaseSplash({ phase, round, quiet = false }) {
 
   if (!splash) return null;
   const P = PHASES[splash.phase];
-  if (P.img) {
+  if (P.img && !badImgs[P.img]) {
     return (
       <div className="splash splash-img" key={splash.id} aria-hidden="true" style={{ background: P.bg }} onAnimationEnd={() => setSplash(null)}>
-        <img src={P.img} alt="" />
+        <img src={P.img} alt="" onError={() => setBadImgs((b) => ({ ...b, [P.img]: true }))} />
       </div>
     );
   }

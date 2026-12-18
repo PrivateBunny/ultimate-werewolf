@@ -47,3 +47,10 @@ List every address players use (custom domain included). `*` works as a wildcard
 - Run exactly one game-server instance: rooms live in its memory. A restart or redeploy ends games in progress.
 - Free plans may sleep when idle; the first connection after a pause can take a while. Use an always-on plan for regular play.
 - Prefer a single host for everything? Run `npm run build && npm start` on any Node host (see README); that serves pages and game together.
+
+## Images not loading after deploy
+
+Images live in `public/imgs/` and are served from `/imgs/...`. If you deploy with the Dockerfile, the final image must
+copy `public/` (the Dockerfile does: `COPY --from=build /app/public ./public`). Open
+`https://YOUR-SITE/imgs/bg-nighttime.webp` in a browser: you should see the picture, not a 404. If your website runs on
+Vercel and only the game server is on Render, the images come from Vercel, so make sure `public/` is committed to git.
