@@ -222,8 +222,49 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
    then fades out (see components/game/useStageTransition.js). Total 4s = shared/transition.js TOTAL_MS:
    0-25% fade in (1s), 25-75% fully opaque (the 2s gap), 75-100% fade out (1s). */
 .splash { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; text-align: center;
-  background: radial-gradient(900px 520px at 50% 45%, var(--bg2), var(--bg)); /* solid, so nothing shows through */
+  background: var(--scene-bg, #1f1b3f); /* every card has its own opaque scene (below); it never follows the screen theme, which changes at 1s */
   animation: splash-seq 4s linear both; }
+/* One scene per card: its own background and its own text colors, independent of the game theme. */
+.splash[data-scene='NIGHT'] {
+  --accent: #c9d3ff; --muted: #9aa5e0;
+  --scene-bg:
+    radial-gradient(circle 70px at 78% 24%, #f6ecc6 0 92%, transparent 100%),
+    radial-gradient(circle 190px at 78% 24%, rgba(190, 200, 255, .30), rgba(190, 200, 255, 0) 100%),
+    radial-gradient(2px 2px at 12% 18%, #fff, transparent), radial-gradient(2px 2px at 28% 62%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 44% 12%, #fff, transparent), radial-gradient(2px 2px at 58% 74%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 66% 40%, #fff, transparent), radial-gradient(2px 2px at 90% 66%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 20% 86%, #fff, transparent), radial-gradient(1.5px 1.5px at 84% 90%, #fff, transparent),
+    linear-gradient(180deg, #050719 0%, #0d1030 55%, #1b2257 100%);
+}
+.splash[data-scene='DAY'] {
+  --accent: #8a3d05; --muted: #6b4a1b; color: #3a2509;
+  --scene-bg:
+    radial-gradient(circle 170px at 50% 30%, #fff7c2 0 35%, rgba(255, 214, 90, .55) 45% 60%, transparent 72%),
+    radial-gradient(900px 400px at 50% 110%, #ffcf7a, transparent),
+    linear-gradient(180deg, #6fb7ee 0%, #bfe1f7 50%, #fde7a8 100%);
+}
+.splash[data-scene='DISCUSSION'] {
+  --accent: #fff3c4; --muted: #cfe3d2;
+  --scene-bg:
+    radial-gradient(500px 260px at 50% 100%, rgba(255, 183, 94, .55), transparent),
+    radial-gradient(700px 400px at 50% 40%, #2f6b59, transparent),
+    linear-gradient(180deg, #14352e 0%, #1f4a3f 60%, #3b5a3a 100%);
+}
+.splash[data-scene='VOTING'] {
+  --accent: #ff8a75; --muted: #e0b3a8;
+  --scene-bg:
+    radial-gradient(700px 420px at 50% 45%, rgba(255, 90, 70, .35), transparent),
+    radial-gradient(circle at 50% 50%, transparent 40%, rgba(0, 0, 0, .6) 100%),
+    linear-gradient(180deg, #2b0d12 0%, #4a161d 100%);
+}
+.splash[data-scene='ENDED'] {
+  --accent: #ffd36b; --muted: #d8c28f;
+  --scene-bg:
+    radial-gradient(circle 220px at 50% 45%, rgba(255, 211, 107, .35), transparent 70%),
+    repeating-conic-gradient(from 0deg at 50% 45%, rgba(255, 211, 107, .09) 0 6deg, transparent 6deg 18deg),
+    linear-gradient(180deg, #1c150a 0%, #3a2c12 100%);
+}
+.splash[data-scene='DAY'] .splash-title { text-shadow: 0 2px 0 rgba(255, 255, 255, .5); }
 .splash-inner { animation: splash-text 4s cubic-bezier(.2, .7, .2, 1) both; padding: 0 20px; }
 .splash-icon { font-size: clamp(3rem, 12vw, 5.5rem); line-height: 1; margin-bottom: 14px; }
 .splash-title { font-family: 'Fraunces', Georgia, serif; font-weight: 800; color: var(--accent); font-size: clamp(2.4rem, 11vw, 6.5rem); line-height: 1; letter-spacing: .12em; text-shadow: 0 0 40px color-mix(in srgb, var(--accent) 45%, transparent); }

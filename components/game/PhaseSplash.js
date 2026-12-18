@@ -8,7 +8,7 @@ export default function PhaseSplash({ splash }) {
   if (!splash) return null;
   const P = PHASES[splash.phase];
   return (
-    <div className="splash" key={splash.id} aria-hidden="true">
+    <div className="splash" data-scene={splash.phase} key={splash.id} aria-hidden="true">
       <div className="splash-inner">
         <div className="splash-icon">{P.icon}</div>
         <div className="splash-title">{P.title}</div>
