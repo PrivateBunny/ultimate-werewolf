@@ -25,7 +25,7 @@
   --accent: #ff6b57; --accent-ink: #2b1115;
 }
 .theme[data-phase='RESULT'] {
-  --bg: #221637; --bg2: #33204f; --surface: #2f2048; --surface2: #3d2a5c;
+  --bg: #1a1029; --bg2: #271a3b; --surface: #251a3b; --surface2: #302250;
   --ink: #f1e6ff; --muted: #bfa8e0; --line: rgba(241, 230, 255, .18);
   --accent: #dcb0ff; --accent-ink: #221637;
 }
@@ -259,3 +259,11 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 @keyframes reveal-bg { 0% { opacity: 0; } 14%, 84% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes reveal-in { 0% { opacity: 0; transform: scale(.94); } 18% { opacity: 1; transform: scale(1); } 84% { opacity: 1; transform: scale(1.015); } 100% { opacity: 0; transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .reveal, .reveal-inner { animation-name: splash-fade; } }
+
+/* title cards that are pictures: the picture already contains the title, so just fade it in and out */
+.splash-img { display: block; }
+.splash-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (max-aspect-ratio: 4/3) { /* tall screens: show the whole picture at full width; its soft top and bottom edges melt into the edge colour */
+  .splash-img img { position: absolute; left: 0; top: 50%; height: auto; transform: translateY(-50%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); }
+}

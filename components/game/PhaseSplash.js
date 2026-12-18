@@ -15,11 +15,15 @@ export default function PhaseSplash({ phase, round, quiet = false }) {
   const quietRef = useRef(quiet);
   quietRef.current = quiet; // a skipped vote shows its own 3-second message instead of the title card
 
+  useEffect(() => { // load the pictures ahead of time so the first card doesn't pop in late
+    Object.values(PHASES).forEach((p) => { if (p.img) new Image().src = p.img; });
+  }, []);
+
   useEffect(() => {
     if (prev.current === phase) return;
     const first = prev.current === null;
     prev.current = phase;
-    if (quietRef.current || phase === 'REVEAL') return; // the role card has its own full-screen display
+    if (quietRef.current || phase === 'REVEAL' || PHASES[phase].noSplash) return; // no card: the role reveal has its own display, the vote result just darkens the screen
     // After a page refresh, skip the card. At the very start of a game (night 1), show it.
     if (first && !(phase === 'NIGHT' && roundRef.current === 1)) return;
     const id = `${phase}-${roundRef.current}`;
@@ -29,6 +33,13 @@ export default function PhaseSplash({ phase, round, quiet = false }) {
 
   if (!splash) return null;
   const P = PHASES[splash.phase];
+  if (P.img) {
+    return (
+      <div className="splash splash-img" key={splash.id} aria-hidden="true" style={{ background: P.bg }} onAnimationEnd={() => setSplash(null)}>
+        <img src={P.img} alt="" />
+      </div>
+    );
+  }
   return (
     <div className="splash" key={splash.id} aria-hidden="true">
       <div className="splash-inner" onAnimationEnd={() => setSplash(null)}>
