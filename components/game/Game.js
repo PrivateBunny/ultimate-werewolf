@@ -94,6 +94,12 @@ export default function Game({ state, now, act, onLeave, onBackHome, onEndSessio
         {state.endsAt && <div className="meter"><i style={{ width: `${Math.min(100, (left / total) * 100)}%` }} /></div>}
       </div>
 
+      {phase === 'NIGHT' && state.callStep && ROLES[state.callStep] && (
+        <div className="callbar" role="status">
+          <span aria-hidden="true">{ROLES[state.callStep].emoji}</span> <b>{ROLES[state.callStep].name}</b> is using the skill.
+        </div>
+      )}
+
       <div className="game-grid">
         <div>
           <HunterBox state={state} act={act} secs={secs} />

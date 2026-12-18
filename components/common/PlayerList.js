@@ -42,13 +42,13 @@ export default function PlayerList({ state, act, isLobby }) {
 
   const row = (p) => (
     <li key={p.num} className={p.alive ? '' : 'dead'}>
+      {state.phase === 'VOTING' && !p.isGM && p.alive && !p.exiled && (
+        <input type="checkbox" className="vote-check" checked={!!p.voted} readOnly tabIndex={-1} aria-label={p.voted ? 'Has voted' : 'Has not voted yet'} title={p.voted ? 'Has voted' : 'Has not voted yet'} />
+      )}
       <span className="avatar">{p.name[0].toUpperCase()}</span>
       <span className="pname">{p.name}{p.num === state.me.num ? ' (you)' : ''}{muted.includes(p.num) && <span title="You muted this player"> 🔇</span>}</span>
-      {state.phase === 'VOTING' && !p.isGM && p.alive && !p.exiled && (
-        <input type="checkbox" className="vote-check" checked={!!p.voted} readOnly disabled aria-label={p.voted ? 'Has voted' : 'Has not voted yet'} title={p.voted ? 'Has voted' : 'Has not voted yet'} />
-      )}
       {p.isGM && <span className="chip" title="Narrates and controls the game">🎙️ Game Moderator</span>}
-      {p.isHost && !p.isGM && <span className="chip" title="Runs the room">👑 Host</span>}
+      {p.isHost && !p.isGM && !(inGame && state.phase !== 'ENDED') && <span className="chip" title="Runs the room">👑 Host</span>}
       {inGame && !p.isGM && p.role && <span className="chip" title={ROLES[p.role].name}>{ROLES[p.role].emoji} {ROLES[p.role].name}</span>}
       {inGame && !p.isGM && !p.alive && !p.role && <span className="chip">💀</span>}
       {p.exiled && <span className="chip" title="Struck by the Old Hag's pox">🏚️ Away</span>}

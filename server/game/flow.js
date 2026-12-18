@@ -179,8 +179,8 @@ function resolveNight(room) {
   setPhase(room, 'DAY', delayMs(room));
   log(room, `☀️ DAYTIME · Day ${room.round} begins.`, 'daystart');
   log(room, deaths.length ? 'The sun rises over a shaken village.' : 'The sun rises. Nobody died last night.', 'dawn');
-  if (room.muted) log(room, `${byNum(room, room.muted).name} has been silenced for the day.`, 'dawn');
-  if (room.exiled) log(room, `${byNum(room, room.exiled).name} is struck by a pox and stays away from the village today.`, 'dawn');
+  if (room.muted) log(room, `${byNum(room, room.muted).name} has been silenced for the day.`, 'effect');
+  if (room.exiled) log(room, `${byNum(room, room.exiled).name} is struck by a pox and stays away from the village today.`, 'effect');
 
   killPlayers(room, deaths, 'night');
   if (diseased && !diseased.alive) {
@@ -204,14 +204,14 @@ function killPlayers(room, victims, cause) {
       v.blessed = false;
       gmLog(room, `The holy blessing protected ${v.name} and is now used up.`);
       if (c === 'vote') {
-        log(room, `A holy light shields ${v.name}. The banishment fails.`, 'vote');
+        log(room, `A holy light shields ${v.name}. The banishment fails.`, 'effect');
         room.result.saved = { num: v.num, by: 'blessing' };
       }
       continue;
     }
     if (c === 'vote' && v.role === 'prince' && !v.princeRevealed) {
       v.princeRevealed = true;
-      log(room, `${v.name} is revealed as the Prince and cannot be banished!`, 'vote');
+      log(room, `${v.name} is revealed as the Prince and cannot be banished!`, 'effect');
       room.result.saved = { num: v.num, by: 'prince' };
       continue;
     }

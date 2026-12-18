@@ -140,6 +140,7 @@ function view(room, me) {
     settings: room.settings,
     phase: room.phase, round: room.round, phaseStart: room.phaseStart, endsAt: room.endsAt,
     winner: room.winner, tannerWon: room.tannerWon,
+    callStep: room.phase === 'NIGHT' && room.night ? room.night.step : null, // the role being called right now (everyone hears the narrator)
     me: {
       num: me.num, name: me.name, role: myRole, alive: gm ? true : me.alive, isGM: gm, isHost: me.id === room.hostId,
       visions: me.visions, soulmate: mate ? mate.name : null,

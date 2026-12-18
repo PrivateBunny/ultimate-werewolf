@@ -298,7 +298,10 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .log li.daystart { background: linear-gradient(90deg, #7a5a14, #4d3a10); color: #ffe9a6; border-left: 5px solid #ffcf4d; }
 
 /* who has voted: a checkbox next to the name */
-.vote-check { width: 18px; height: 18px; accent-color: var(--accent); flex: none; opacity: 1; }
+/* Voting checkbox: big, in front of the name, filled with a tick once the player has voted (never for whom) */
+.vote-check { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; flex: none; margin: 0; border: 2.5px solid var(--accent); border-radius: 7px; background: transparent; display: grid; place-content: center; pointer-events: none; }
+.vote-check:checked { background: var(--accent); }
+.vote-check:checked::after { content: ''; width: 7px; height: 13px; border: solid var(--accent-ink); border-width: 0 3.5px 3.5px 0; transform: translateY(-1px) rotate(45deg); }
 
 /* full-screen role card at the start of the game: fades in, holds, fades out by itself after 3 seconds */
 .reveal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; text-align: center; padding: 24px; pointer-events: none;
@@ -326,3 +329,11 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .kebab-menu button:hover:not(:disabled) { background: rgba(255,255,255,.1); }
 .kebab-menu button:disabled { opacity: .45; cursor: not-allowed; }
 .kebab-menu button.danger { color: #ff8a80; }
+
+/* Day events that change the game (deaths, silence, pox, shields): bold red */
+.announce li.fx, .log li.effect { color: var(--danger); font-weight: 800; }
+.log li.effect { }
+/* Night: which role is acting right now (between the title bar and the panels) */
+.callbar { margin: 0 0 16px; padding: 12px 18px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--accent); font-size: 1.1rem; text-align: center; animation: callbar-in .35s ease both; }
+.callbar b { color: var(--accent); }
+@keyframes callbar-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
