@@ -112,7 +112,7 @@ export default function Lobby({ state, act, onLeave, onEndSession }) {
               <span className="chip">{s.discussionTime ? `Discussion ${fmtTime(s.discussionTime)}` : 'No discussion'}</span>
               <span className="chip">Voting {fmtTime(s.votingTime)}</span>
               <span className="chip">Night {fmtTime(s.nightTime)} per role</span>
-              <span className="chip">{s.phaseDelay}s phase pause</span>
+              <span className="chip">Pauses: day {s.dayDelay}s · night {s.nightDelay}s · vote {s.voteDelay}s · result {s.resultDelay}s</span>
               <span className="chip">{s.anonymousVote ? 'Anonymous vote' : 'Open vote'}</span>
               <span className="chip">{s.revealRoles ? 'Roles revealed on death' : 'Roles hidden on death'}</span>
             </div>

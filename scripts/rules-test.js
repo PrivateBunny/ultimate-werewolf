@@ -70,7 +70,7 @@ t('night calls roles in the sheet order (Priest, Bodyguard, Werewolves, Witch, S
 
 t('after the last role acts, the night waits before daybreak so the moderator can read the log', () => {
   const room = setup(['werewolf', 'seer', 'villager', 'villager', 'villager']);
-  const NIGHT_END_MS = room.settings.phaseDelay * 1000;
+  const NIGHT_END_MS = room.settings.nightDelay * 1000;
   const victim = V(room, 0);
   act(room, 'wolfVote', P(room, 'werewolf'), { target: victim.num });
   act(room, 'seerCheck', P(room, 'seer'), { target: V(room, 1).num }); // the last role to act
@@ -153,6 +153,18 @@ t('Cupid: soulmates die together at night, but banishment does not break the bon
   night(room2);
   toNight(room2, Object.fromEntries(room2.players.map((p) => [p.num, c.num])));
   assert.ok(!c.alive && d.alive, 'lynching one soulmate does not kill the other');
+});
+
+t('Cupid linked with a werewolf (Cupid can link himself): if the wolves kill Cupid, that werewolf dies of a broken heart too', () => {
+  const room = setup(['werewolf', 'werewolf', 'seer', 'cupid', 'villager', 'villager', 'villager']);
+  const cupid = P(room, 'cupid'); const wolves = room.players.filter((p) => p.role === 'werewolf');
+  act(room, 'cupidPick', cupid, { a: cupid.num, b: wolves[0].num });
+  wolves.forEach((w) => act(room, 'wolfVote', w, { target: cupid.num }));
+  night(room);
+  assert.ok(!cupid.alive, 'Cupid was killed by the wolves');
+  assert.ok(!wolves[0].alive, 'the linked werewolf died with him');
+  assert.ok(wolves[1].alive, 'the other werewolf lives');
+  assert.match(logs(room), new RegExp(`${wolves[0].name} died of a broken heart`));
 });
 
 t('Bodyguard: protects from the wolves, never himself, never the same player twice in a row', () => {
@@ -314,16 +326,19 @@ t('Players who never vote count as No Vote', () => {
   assert.strictEqual(room.result.eliminatedNum, null);
 });
 
-t('Phase delay: a setting from 1 to 15 seconds (default 5) used at the end of Daytime, Nighttime and Voting', () => {
-  assert.strictEqual(sanitizeSettings({}).phaseDelay, 5);
-  assert.strictEqual(sanitizeSettings({ phaseDelay: 0 }).phaseDelay, 1);
-  assert.strictEqual(sanitizeSettings({ phaseDelay: 99 }).phaseDelay, 15);
-  assert.strictEqual(sanitizeSettings({ phaseDelay: 7 }).phaseDelay, 7);
+t('End phase timing: Daytime / Nighttime / Voting pauses 1-10s (default 5), Voting result 1-15s (default 10)', () => {
+  const d = sanitizeSettings({});
+  assert.deepStrictEqual([d.dayDelay, d.nightDelay, d.voteDelay, d.resultDelay], [5, 5, 5, 10]);
+  assert.deepStrictEqual([d.discussionTime, d.votingTime, d.nightTime, d.anonymousVote, d.revealRoles], [0, 120, 45, true, false], 'new defaults');
+  const hi = sanitizeSettings({ dayDelay: 99, nightDelay: 99, voteDelay: 99, resultDelay: 99 });
+  assert.deepStrictEqual([hi.dayDelay, hi.nightDelay, hi.voteDelay, hi.resultDelay], [10, 10, 10, 15]);
+  const lo = sanitizeSettings({ dayDelay: 0, nightDelay: 0, voteDelay: 0, resultDelay: 0 });
+  assert.deepStrictEqual([lo.dayDelay, lo.nightDelay, lo.voteDelay, lo.resultDelay], [1, 1, 1, 1]);
   const room = setup(['werewolf', 'villager', 'villager', 'villager', 'villager']);
-  room.settings.phaseDelay = 7;
+  Object.assign(room.settings, { dayDelay: 7, nightDelay: 3, voteDelay: 6, resultDelay: 9 });
   night(room); // daytime hold
   assert.strictEqual(room.phase, 'DAY');
-  assert.strictEqual(room.endsAt - room.phaseStart, 7000 + HIDDEN_MS, 'Daytime lasts the delay, plus the time its title card hides it');
+  assert.strictEqual(room.endsAt - room.phaseStart, 7000 + HIDDEN_MS, 'Daytime lasts its delay, plus the time its title card hides it');
   while (room.phase !== 'VOTING') advance(room);
   const players = room.players.filter((p) => p.id !== room.gmId);
   players.slice(0, -1).forEach((p) => actions.castVote(room, p, { target: 0 }));
@@ -331,10 +346,11 @@ t('Phase delay: a setting from 1 to 15 seconds (default 5) used at the end of Da
   actions.castVote(room, players[players.length - 1], { target: 0 });
   assert.strictEqual(room.voteEnding, true, 'the last ballot closes the vote');
   assert.strictEqual(room.phase, 'VOTING', 'but the count waits');
-  assert.strictEqual(room.endsAt - room.phaseStart, 7000);
+  assert.strictEqual(room.endsAt - room.phaseStart, 6000, 'the Voting pause');
   throws(() => actions.castVote(room, players[0], { target: players[1].num }), /closed/);
   advance(room);
   assert.strictEqual(room.phase, 'RESULT');
+  assert.strictEqual(room.endsAt - room.phaseStart, 9000, 'the Voting result screen lasts its own setting');
 });
 
 t('Title-card transition: the new phase\'s timer starts after the card hides it, and a phase never ends before its card finishes', () => {
@@ -343,7 +359,7 @@ t('Title-card transition: the new phase\'s timer starts after the card hides it,
   assert.strictEqual(room.endsAt - room.phaseStart, room.settings.nightTime * 1000 + HIDDEN_MS, 'first night timer includes the 3s the card hides it');
   while (room.phase !== 'VOTING') advance(room);
   assert.strictEqual(room.endsAt - room.phaseStart, room.settings.votingTime * 1000 + HIDDEN_MS);
-  room.settings.phaseDelay = 1;
+  room.settings.voteDelay = 1;
   room.players.filter((p) => p.id !== room.gmId).forEach((p) => actions.castVote(room, p, { target: 0 })); // everyone votes at once
   assert.ok(room.voteEnding);
   assert.ok(room.endsAt - room.splashAt >= TOTAL_MS, 'the vote count waits for the VOTING card to finish (>= 4s after the phase began)');

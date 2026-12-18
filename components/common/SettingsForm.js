@@ -9,7 +9,9 @@ import BalanceMeter from '@/components/common/BalanceMeter';
 
 export const DEFAULT_SETTINGS = {
   maxPlayers: 10, roles: ['villager', 'werewolf'],
-  discussionTime: 120, votingTime: 45, nightTime: 45, phaseDelay: 5, anonymousVote: false, revealRoles: true,
+  discussionTime: 0, votingTime: 120, nightTime: 45,
+  dayDelay: 5, nightDelay: 5, voteDelay: 5, resultDelay: 10, // end-of-phase pauses (seconds)
+  anonymousVote: true, revealRoles: false,
 };
 
 // Returns a message when the chosen roles do not fit the player limit, otherwise ''.
@@ -46,13 +48,24 @@ export default function SettingsForm({ value, onChange, minPlayers = 4, intro })
       </section>
 
       <section className="card">
-        <h2>Timers and voting</h2>
+        <h2>Player timing</h2>
         <Range label="Discussion time" value={value.discussionTime} min={0} max={120} step={15} onChange={(v) => set({ discussionTime: v })} format={(v) => (v === 0 ? 'Off (skipped)' : fmtTime(v))} />
         <Range label="Voting time" value={value.votingTime} min={10} max={120} step={5} onChange={(v) => set({ votingTime: v })} format={fmtTime} />
         <Range label="Night time per role call" value={value.nightTime} min={15} max={60} step={5} onChange={(v) => set({ nightTime: v })} format={fmtTime} />
         <p className="muted small">At night each role is called in turn, and each gets this long to act.</p>
-        <Range label="Pause at the end of Daytime, Nighttime and Voting" value={value.phaseDelay} min={1} max={15} step={1} onChange={(v) => set({ phaseDelay: v })} format={(v) => `${v}s`} />
-        <p className="muted small">Gives everyone (and the moderator) a moment to read the log and see the last vote before the game moves on. Default 5 seconds.</p>
+      </section>
+
+      <section className="card">
+        <h2>End phase timing</h2>
+        <p className="muted small">How long the game waits at the end of each phase, so everyone (and the moderator) can read the log and see what happened before it moves on.</p>
+        <Range label="Daytime" value={value.dayDelay} min={1} max={10} step={1} onChange={(v) => set({ dayDelay: v })} format={(v) => `${v}s`} />
+        <Range label="Nighttime" value={value.nightDelay} min={1} max={10} step={1} onChange={(v) => set({ nightDelay: v })} format={(v) => `${v}s`} />
+        <Range label="Voting" value={value.voteDelay} min={1} max={10} step={1} onChange={(v) => set({ voteDelay: v })} format={(v) => `${v}s`} />
+        <Range label="Voting result" value={value.resultDelay} min={1} max={15} step={1} onChange={(v) => set({ resultDelay: v })} format={(v) => `${v}s`} />
+      </section>
+
+      <section className="card">
+        <h2>Game balancing</h2>
         <Switch title="Anonymous vote" hint="The voting result lists voters as Player 1, Player 2… instead of their names." checked={value.anonymousVote} onChange={(v) => set({ anonymousVote: v })} />
         <Switch title="Reveal roles on death" hint="Show a player’s role when they are killed or banished." checked={value.revealRoles} onChange={(v) => set({ revealRoles: v })} />
       </section>

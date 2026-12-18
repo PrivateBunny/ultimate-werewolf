@@ -9,12 +9,16 @@ function sanitizeSettings(raw = {}) {
   return {
     maxPlayers: clamp(raw.maxPlayers, MIN_PLAYERS, MAX_PLAYERS, 10),
     roles: ROLE_ORDER.filter((r) => picked.has(r)),
-    discussionTime: Math.round(Number(raw.discussionTime)) === 0 ? 0 : clamp(raw.discussionTime, 15, 120, 120), // 0 = discussion skipped
-    votingTime: clamp(raw.votingTime, 10, 120, 45),
-    phaseDelay: clamp(raw.phaseDelay, 1, 15, 5), // pause at the end of Daytime, Nighttime and Voting
+    discussionTime: raw.discussionTime === undefined || Math.round(Number(raw.discussionTime)) === 0 ? 0 : clamp(raw.discussionTime, 15, 120, 0), // 0 = discussion skipped (default)
+    votingTime: clamp(raw.votingTime, 10, 120, 120),
+    // end-of-phase pauses, in seconds (a legacy `phaseDelay` applies to the first three)
+    dayDelay: clamp(raw.dayDelay ?? raw.phaseDelay, 1, 10, 5),
+    nightDelay: clamp(raw.nightDelay ?? raw.phaseDelay, 1, 10, 5),
+    voteDelay: clamp(raw.voteDelay ?? raw.phaseDelay, 1, 10, 5),
+    resultDelay: clamp(raw.resultDelay, 1, 15, 10), // how long the "Voting Result" screen stays
     nightTime: clamp(raw.nightTime, 15, 60, 45),
-    anonymousVote: !!raw.anonymousVote,
-    revealRoles: raw.revealRoles !== false,
+    anonymousVote: raw.anonymousVote === undefined ? true : !!raw.anonymousVote, // default on
+    revealRoles: !!raw.revealRoles, // default off
   };
 }
 

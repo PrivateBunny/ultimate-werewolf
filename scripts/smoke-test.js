@@ -73,7 +73,7 @@ async function playGame(n) {
   const gm = client('Moderator');
   gm.isGM = true;
   const ps = Array.from({ length: 10 }, (_, i) => client('P' + (i + 1)));
-  const settings = { maxPlayers: 10, roles, discussionTime: 15, votingTime: 10, nightTime: 15, phaseDelay: 1, anonymousVote: true };
+  const settings = { maxPlayers: 10, roles, discussionTime: 15, votingTime: 10, nightTime: 15, dayDelay: 1, nightDelay: 1, voteDelay: 1, resultDelay: 3, anonymousVote: true };
   const created = await gm.emit('createRoom', { name: 'Moderator', settings });
   ok(created.ok && created.code, 'room created ' + created.code);
   await gm.emit('setLock', { locked: true });

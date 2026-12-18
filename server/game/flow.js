@@ -2,9 +2,9 @@
 const { ROLES, CALL_ORDER } = require('../../shared/roles');
 const { buildDeck } = require('../../shared/deck');
 const { HIDDEN_MS } = require('../../shared/transition');
-const { MIN_PLAYERS, REVEAL_MS, RESULT_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
+const { MIN_PLAYERS, REVEAL_MS, HUNTER_MS, AFTER_HUNTER_MS } = require('./constants');
 
-const delayMs = (room) => room.settings.phaseDelay * 1000; // pause at the end of Daytime, Nighttime and Voting
+const delayMs = (room, key) => room.settings[key] * 1000; // end-of-phase pauses: dayDelay, nightDelay, voteDelay
 const {
   codes, fail, now, shuffle, byId, byNum, playing, alivePlayers, log, gmLog, setPhase, freshRoleState,
   inLobby, parkPlayer, isHost, notBeforeSplashEnds,
@@ -111,7 +111,7 @@ function beginDawn(room) {
   n.step = null;
   n.ending = true;
   room.phaseStart = now();
-  room.endsAt = notBeforeSplashEnds(room, now() + delayMs(room) + (n.intro ? n.introMs : 0));
+  room.endsAt = notBeforeSplashEnds(room, now() + delayMs(room, 'nightDelay') + (n.intro ? n.introMs : 0));
   n.intro = false;
   gmLog(room, 'All roles have acted. Daytime begins shortly.');
 }
@@ -176,7 +176,7 @@ function resolveNight(room) {
 
   room.muted = n.muteTarget || null;
   room.exiled = n.hagTarget || null;
-  setPhase(room, 'DAY', delayMs(room));
+  setPhase(room, 'DAY', delayMs(room, 'dayDelay'));
   log(room, `☀️ DAYTIME · Day ${room.round} begins.`, 'daystart');
   log(room, deaths.length ? 'The sun rises over a shaken village.' : 'The sun rises. Nobody died last night.', 'dawn');
   if (room.muted) log(room, `${byNum(room, room.muted).name} has been silenced for the day.`, 'effect');
@@ -279,7 +279,7 @@ function enterVoting(room) {
 function closeVoting(room) {
   room.voteEnding = true;
   room.phaseStart = now();
-  room.endsAt = notBeforeSplashEnds(room, now() + delayMs(room));
+  room.endsAt = notBeforeSplashEnds(room, now() + delayMs(room, 'voteDelay'));
   log(room, 'The vote is closed. The ballots are about to be counted.', 'sys');
 }
 
@@ -311,7 +311,7 @@ function resolveVoting(room) {
   const blocked = !!players.length && !tie && noVote >= players[0].count;
   const eliminated = players.length && !tie && !blocked ? byNum(room, players[0].num) : null;
 
-  setPhase(room, 'RESULT', RESULT_MS);
+  setPhase(room, 'RESULT', delayMs(room, 'resultDelay'));
   room.result = { ballots, tally, eliminatedNum: eliminated ? eliminated.num : null, tie, blocked, noVote, anonymous: anon, saved: null };
   room.votes = null;
   if (eliminated) killPlayers(room, [eliminated], 'vote');

@@ -5,7 +5,7 @@ const URL = process.env.URL || 'http://localhost:3000';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ok = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok  -', m); };
 const mk = (name) => { const s = io(URL, { transports: ['websocket'] }); const c = { name, st: null, ev: [], emit: (e, p = {}) => new Promise((r) => s.emit(e, p, r)) }; s.on('state', (x) => { c.st = x; }); s.on('sessionEnded', (p) => c.ev.push(p)); return c; };
-const S = { maxPlayers: 4, roles: ['villager', 'werewolf'], discussionTime: 0, votingTime: 10, nightTime: 15, phaseDelay: 1 };
+const S = { maxPlayers: 4, roles: ['villager', 'werewolf'], discussionTime: 0, votingTime: 10, nightTime: 15, dayDelay: 1, nightDelay: 1, voteDelay: 1, resultDelay: 3 };
 
 (async () => {
   const host = mk('Host');
