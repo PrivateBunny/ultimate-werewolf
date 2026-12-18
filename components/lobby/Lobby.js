@@ -114,7 +114,7 @@ export default function Lobby({ state, act, onLeave, onEndSession }) {
               </div>
               <div>
                 <h4>Roles</h4>
-                <ul>{s.roles.map((r) => <li key={r}>{ROLES[r].emoji} {ROLES[r].name}</li>)}</ul>
+                <ul>{s.roles.map((r) => <li key={r}>{ROLES[r].name}</li>)}</ul>
               </div>
               <div>
                 <h4>Player timer</h4>
