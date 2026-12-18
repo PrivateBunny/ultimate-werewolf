@@ -4,14 +4,6 @@ import { ROLES } from '@/shared/roles';
 export default function ResultPanel({ state }) {
   const r = state.result;
   if (!r) return null;
-  if (r.skipped) {
-    return (
-      <>
-        <h2 className="verdict">Vote skipped</h2>
-        <p className="announce">More than half of the players choose to skip this vote. Night falls in a moment…</p>
-      </>
-    );
-  }
   const top = r.tally.length ? r.tally[0].count : 0;
   const elim = state.players.find((p) => p.num === r.eliminatedNum);
   const saved = r.saved && state.players.find((p) => p.num === r.saved.num);
@@ -34,7 +26,7 @@ export default function ResultPanel({ state }) {
       <h3 style={{ marginTop: 18 }}>Ballots</h3>
       <ul className="ballots">
         {r.ballots.map((b, i) => (
-          <li key={i}><b>{b.voter}</b> {b.target ? <>voted for <b>{b.target}</b></> : <span className="muted">{b.kind === 'skip' ? 'chose to skip the vote (counts as No Vote)' : 'chose No Vote'}</span>}</li>
+          <li key={i}><b>{b.voter}</b> {b.target ? <>voted for <b>{b.target}</b></> : <span className="muted">chose No Vote</span>}</li>
         ))}
       </ul>
     </>

@@ -275,25 +275,6 @@ function enterVoting(room) {
   log(room, 'Voting begins.', 'sys');
 }
 
-const SKIP_VOTE = -1; // ballot value: "skip this whole vote" (0 = No Vote)
-const SKIP_SHOW_MS = 3000;
-
-// How many players asked to skip the vote, and how many it takes: more than half of the room's maximum players.
-const skipCount = (room) => Object.values(room.votes || {}).filter((v) => v === SKIP_VOTE).length;
-const skipNeeded = (room) => Math.floor(room.settings.maxPlayers / 2) + 1;
-
-// More than half of the maximum players chose to skip: no ballots are counted, nobody is banished,
-// and after a short message the night begins.
-function skipVoting(room) {
-  room.voteEnding = false;
-  const anon = room.settings.anonymousVote;
-  setPhase(room, 'RESULT', SKIP_SHOW_MS);
-  room.result = { skipped: true, ballots: [], tally: [], eliminatedNum: null, tie: false, blocked: false, noVote: 0, anonymous: anon, saved: null };
-  room.votes = null;
-  log(room, 'More than half of the players chose to skip this vote.', 'vote');
-  finishDeaths(room);
-}
-
 // Every ballot is in, or time ran out: lock the votes and wait the phase delay before counting them.
 function closeVoting(room) {
   room.voteEnding = true;
@@ -308,7 +289,7 @@ function resolveVoting(room) {
   const order = [...room.voteOrder];
   voters(room).forEach((p) => { if (!order.includes(p.id)) order.push(p.id); });
   const counts = {};
-  let noVote = 0; // "No Vote" ballots (also players who did not vote, or asked to skip the vote) count as one vote together
+  let noVote = 0; // "No Vote" ballots (also players who did not vote) count as one vote together
   const ballots = order.map((pid, i) => {
     const voter = byId(room, pid);
     const raw = room.votes[pid];
@@ -318,7 +299,7 @@ function resolveVoting(room) {
     return {
       voter: anon ? `Player ${i + 1}` : voter.name,
       target: target ? target.name : null,
-      kind: target ? 'vote' : raw === SKIP_VOTE ? 'skip' : 'none',
+      kind: target ? 'vote' : 'none',
     };
   });
   const players = Object.entries(counts)
@@ -362,5 +343,5 @@ function advance(room) {
 }
 
 module.exports = {
-  startGame, enterNight, finishStep, resolveVoting, closeVoting, skipVoting, skipCount, skipNeeded, killPlayers, finishDeaths, hunterTimeout, advance, voters,
+  startGame, enterNight, finishStep, resolveVoting, closeVoting, killPlayers, finishDeaths, hunterTimeout, advance, voters,
 };

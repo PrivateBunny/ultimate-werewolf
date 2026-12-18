@@ -45,7 +45,7 @@ function night(room, plan = {}) {
     else advance(room); // time runs out
   }
 }
-function toNight(room, votes = {}) { // day -> vote (default: everyone skips) -> next night
+function toNight(room, votes = {}) { // day -> vote (default: everyone votes No Vote) -> next night
   let guard = 0;
   while (room.phase !== 'NIGHT' && room.phase !== 'ENDED' && guard++ < 20) {
     if (room.pending) hunterTimeout(room);
@@ -314,33 +314,6 @@ t('Players who never vote count as No Vote', () => {
   assert.strictEqual(room.result.eliminatedNum, null);
 });
 
-t('Skip vote: more than half of the MAX players (not just those alive) skips the whole vote for 3 seconds, then night', () => {
-  const room = voteRoom(8); // 9 players, room maximum is 10, so 6 skips are needed
-  const all = room.players.filter((p) => p.id !== room.gmId);
-  all.slice(0, 5).forEach((p) => act(room, 'skipVote', p));
-  assert.strictEqual(room.phase, 'VOTING', '5 of 10 is not more than half');
-  assert.strictEqual(room.votes[all[0].id], -1);
-  act(room, 'skipVote', all[5]);
-  assert.strictEqual(room.phase, 'RESULT');
-  assert.strictEqual(room.result.skipped, true);
-  assert.strictEqual(room.endsAt - room.phaseStart, 3000);
-  assert.ok(all.every((p) => p.alive), 'nobody was banished');
-  advance(room);
-  assert.strictEqual(room.phase, 'NIGHT');
-});
-
-t('Skip vote can be taken back, and counts as No Vote when the vote is not skipped', () => {
-  const room = voteRoom(8);
-  const all = room.players.filter((p) => p.id !== room.gmId);
-  all.slice(0, 5).forEach((p) => act(room, 'skipVote', p));
-  act(room, 'castVote', all[0], { target: all[1].num }); // changed their mind
-  act(room, 'skipVote', all[5]);
-  assert.strictEqual(room.phase, 'VOTING');
-  while (room.phase === 'VOTING') advance(room);
-  assert.strictEqual(room.result.skipped, undefined);
-  assert.strictEqual(room.result.eliminatedNum, null);
-});
-
 t('Phase delay: a setting from 1 to 15 seconds (default 5) used at the end of Daytime, Nighttime and Voting', () => {
   assert.strictEqual(sanitizeSettings({}).phaseDelay, 5);
   assert.strictEqual(sanitizeSettings({ phaseDelay: 0 }).phaseDelay, 1);
@@ -360,7 +333,6 @@ t('Phase delay: a setting from 1 to 15 seconds (default 5) used at the end of Da
   assert.strictEqual(room.phase, 'VOTING', 'but the count waits');
   assert.strictEqual(room.endsAt - room.phaseStart, 7000);
   throws(() => actions.castVote(room, players[0], { target: players[1].num }), /closed/);
-  throws(() => actions.skipVote(room, players[0]), /closed/);
   advance(room);
   assert.strictEqual(room.phase, 'RESULT');
 });

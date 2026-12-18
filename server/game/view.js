@@ -2,7 +2,7 @@
 // The Game Moderator receives every role, the secret night log and a status board.
 const { ROLES } = require('../../shared/roles');
 const { ctx, codes, now, byId, byNum, alivePlayers, playing, inLobby } = require('./store');
-const { voters, skipCount } = require('./flow');
+const { voters } = require('./flow');
 
 const nameOf = (room, num) => { const p = byNum(room, num); return p ? p.name : null; };
 
@@ -127,7 +127,6 @@ function view(room, me) {
       voted: Object.keys(room.votes).length,
       total: voters(room).length,
       ending: !!room.voteEnding,
-      skip: { count: skipCount(room), max: room.settings.maxPlayers },
       canVote: !gm && me.alive && room.exiled !== me.num,
     };
   }
