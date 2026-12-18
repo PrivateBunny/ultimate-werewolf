@@ -157,7 +157,7 @@ function attach(ioServer) {
       if (next.maxPlayers < seated) {
         fail(`${seated} players have already joined. Set the limit to ${seated} or more, or remove players first.`);
       }
-      const deck = buildDeck(next.roles, next.maxPlayers);
+      const deck = buildDeck(next.roles, next.maxPlayers, next.wolves);
       if (deck.error) fail(`${deck.error} Raise the player limit or remove a role.`);
       room.settings = next;
       broadcast(room);

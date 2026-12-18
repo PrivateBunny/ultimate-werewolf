@@ -22,7 +22,7 @@ function startGame(room, me) {
   if (players.length < MIN_PLAYERS) {
     fail(`You need at least ${MIN_PLAYERS} players to start${room.gmId ? ' (the Game Moderator does not count)' : ''}.`);
   }
-  const d = buildDeck(room.settings.roles, players.length);
+  const d = buildDeck(room.settings.roles, players.length, room.settings.wolves);
   if (d.error) fail(d.error);
 
   // Players still reading the results are left out. They can rejoin when this game is over.

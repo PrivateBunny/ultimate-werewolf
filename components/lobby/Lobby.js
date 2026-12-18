@@ -109,6 +109,7 @@ export default function Lobby({ state, act, onLeave, onEndSession }) {
             </div>
             <div className="row">
               <span className="chip">Up to {s.maxPlayers} players</span>
+              <span className="chip">{s.wolves === 'auto' ? 'Werewolves: auto' : `Werewolves: ${s.wolves}`}</span>
               <span className="chip">{s.discussionTime ? `Discussion ${fmtTime(s.discussionTime)}` : 'No discussion'}</span>
               <span className="chip">Voting {fmtTime(s.votingTime)}</span>
               <span className="chip">Night {fmtTime(s.nightTime)} per role</span>
@@ -117,7 +118,7 @@ export default function Lobby({ state, act, onLeave, onEndSession }) {
               <span className="chip">{s.revealRoles ? 'Roles revealed on death' : 'Roles hidden on death'}</span>
             </div>
             <div style={{ marginTop: 16 }}>
-              <BalanceMeter roles={s.roles} players={Math.max(count, 4)} />
+              <BalanceMeter roles={s.roles} players={Math.max(count, 4)} wolves={s.wolves} />
             </div>
           </section>
           )}

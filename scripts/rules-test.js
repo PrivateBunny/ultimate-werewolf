@@ -353,6 +353,24 @@ t('End phase timing: Daytime / Nighttime / Voting pauses 1-10s (default 5), Voti
   assert.strictEqual(room.endsAt - room.phaseStart, 9000, 'the Voting result screen lasts its own setting');
 });
 
+t('Werewolf count: automatic by player count (<7 -> 1, 7-10 -> 2, >10 -> 3), or 1-3 by hand; up to 15 players', () => {
+  const { wolfCount, buildDeck } = require('../shared/deck');
+  const auto = [4, 6, 7, 10, 11, 15].map((n) => wolfCount(n));
+  assert.deepStrictEqual(auto, [1, 1, 2, 2, 3, 3]);
+  assert.strictEqual(sanitizeSettings({}).wolves, 'auto', 'default is automatic');
+  assert.strictEqual(sanitizeSettings({ wolves: 'auto' }).wolves, 'auto');
+  assert.strictEqual(sanitizeSettings({ wolves: 9 }).wolves, 3, 'manual is capped at 3');
+  assert.strictEqual(sanitizeSettings({ wolves: 0 }).wolves, 1);
+  assert.strictEqual(sanitizeSettings({ maxPlayers: 99 }).maxPlayers, 15);
+  assert.strictEqual(sanitizeSettings({}).maxPlayers, 10, 'default is 10');
+  assert.strictEqual(buildDeck(['villager', 'werewolf'], 12, 'auto').wolves, 3);
+  assert.strictEqual(buildDeck(['villager', 'werewolf'], 12, 1).wolves, 1, 'manual overrides the player count');
+  assert.strictEqual(buildDeck(['villager', 'werewolf'], 15, 3).villagers, 12);
+  assert.ok(buildDeck(['villager', 'werewolf'], 4, 2).error, 'half the village as wolves is refused (they would win at once)');
+  const d = buildDeck(['villager', 'werewolf'], 8, 'auto'); // 8 players in the lobby -> 2 werewolves dealt
+  assert.strictEqual(d.deck.filter((r) => r === 'werewolf').length, 2);
+});
+
 t('Title-card transition: the new phase\'s timer starts after the card hides it, and a phase never ends before its card finishes', () => {
   const room = setup(['werewolf', 'villager', 'villager', 'villager', 'villager']);
   enterNight(room);

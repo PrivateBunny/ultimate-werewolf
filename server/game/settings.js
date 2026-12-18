@@ -8,6 +8,7 @@ function sanitizeSettings(raw = {}) {
   ['villager', 'werewolf'].forEach((r) => picked.add(r)); // always required
   return {
     maxPlayers: clamp(raw.maxPlayers, MIN_PLAYERS, MAX_PLAYERS, 10),
+    wolves: raw.wolves === undefined || raw.wolves === 'auto' ? 'auto' : clamp(raw.wolves, 1, 3, 1), // 'auto' (by player count) or 1-3
     roles: ROLE_ORDER.filter((r) => picked.has(r)),
     discussionTime: raw.discussionTime === undefined || Math.round(Number(raw.discussionTime)) === 0 ? 0 : clamp(raw.discussionTime, 15, 120, 0), // 0 = discussion skipped (default)
     votingTime: clamp(raw.votingTime, 10, 120, 120),
