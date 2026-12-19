@@ -107,6 +107,7 @@ t('Priest: blessing stops the next kill, then is used up; the Priest cannot bles
   night(room, { priest: ['priestBless', { target: v.num }], werewolf: null });
   room.night = room.night || null;
   assert.ok(v.blessed && priest.blessingUsed);
+  room.settings.revealRoles = true; // (with roles hidden, a used-up role is still called as a decoy)
   toNight(room);
   const wolf = P(room, 'werewolf');
   assert.strictEqual(step(room), 'werewolf', 'priest is no longer called after using the blessing');
@@ -129,6 +130,7 @@ t('Tough Guy: dies the following night, and players are told nobody died', () =>
 
 t('Diseased: eaten by the wolves, so they cannot hunt the following night', () => {
   const room = setup(['werewolf', 'seer', 'diseased', 'villager', 'villager', 'villager']);
+  room.settings.revealRoles = true; // (with roles hidden, the blocked wolves are still called as a decoy)
   const d = P(room, 'diseased');
   act(room, 'wolfVote', P(room, 'werewolf'), { target: d.num });
   night(room);
@@ -369,6 +371,32 @@ t('Werewolf count: automatic by player count (<7 -> 1, 7-10 -> 2, >10 -> 3), or 
   assert.ok(buildDeck(['villager', 'werewolf'], 4, 2).error, 'half the village as wolves is refused (they would win at once)');
   const d = buildDeck(['villager', 'werewolf'], 8, 'auto'); // 8 players in the lobby -> 2 werewolves dealt
   assert.strictEqual(d.deck.filter((r) => r === 'werewolf').length, 2);
+});
+
+t('Hidden role on death: a dead role is still called at night, for 2-5s, and nobody can use that call', () => {
+  const room = setup(['werewolf', 'seer', 'villager', 'villager', 'villager', 'villager']);
+  room.settings.revealRoles = false;
+  const seer = P(room, 'seer'); seer.alive = false;
+  enterNight(room);
+  const seen = [];
+  for (let i = 0; i < 6 && step(room); i++) {
+    seen.push(step(room));
+    if (step(room) === 'seer') {
+      assert.strictEqual(room.night.decoy, true, 'the dead Seer is called as a decoy');
+      const ms = room.endsAt - Date.now() - (room.night.intro ? 0 : 0);
+      assert.ok(ms >= 1500 && ms <= 5000 + HIDDEN_MS + 1000, 'a short random wait (2-5s)');
+      throws(() => act(room, 'seerCheck', seer, { target: V(room, 0).num }), /./);
+    }
+    if (step(room) === 'werewolf') act(room, 'wolfVote', P(room, 'werewolf'), { target: V(room, 0).num });
+    else advance(room);
+  }
+  assert.ok(seen.includes('seer'), 'the Seer was called although dead');
+  // with roles revealed on death the dead role is skipped, as before
+  const room2 = setup(['werewolf', 'seer', 'villager', 'villager', 'villager', 'villager']);
+  room2.settings.revealRoles = true; P(room2, 'seer').alive = false;
+  enterNight(room2);
+  const seen2 = []; while (step(room2)) { seen2.push(step(room2)); advance(room2); }
+  assert.ok(!seen2.includes('seer'));
 });
 
 t('Title-card transition: the new phase\'s timer starts after the card hides it, and a phase never ends before its card finishes', () => {

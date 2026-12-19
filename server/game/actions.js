@@ -7,7 +7,7 @@ const isGM = (room, me) => me.id === room.gmId;
 
 // The moderator "calls" a role; only its holder may act, and only during their call.
 function called(room, me, role) {
-  if (room.phase !== 'NIGHT' || !room.night || room.night.step !== role || !me.alive || me.role !== role || isGM(room, me)) {
+  if (room.phase !== 'NIGHT' || !room.night || room.night.step !== role || room.night.decoy || !me.alive || me.role !== role || isGM(room, me)) {
     fail('It is not your turn. Wait until the Game Moderator calls you.');
   }
   return room.night;
@@ -129,7 +129,7 @@ const actions = {
   },
   // Any called role except Cupid and the werewolves may choose not to use their ability tonight.
   nightPass(room, me) {
-    if (room.phase !== 'NIGHT' || !room.night || !room.night.step || room.night.step !== me.role || !me.alive || isGM(room, me)) {
+    if (room.phase !== 'NIGHT' || !room.night || !room.night.step || room.night.step !== me.role || room.night.decoy || !me.alive || isGM(room, me)) {
       fail('It is not your turn.');
     }
     if (me.role === 'cupid' || me.role === 'werewolf') fail('You must choose.');

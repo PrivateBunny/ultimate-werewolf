@@ -10,7 +10,7 @@ const nameOf = (room, num) => { const p = byNum(room, num); return p ? p.name : 
 function nightView(room, me) {
   const n = room.night;
   if (!n || !me.alive) return null;
-  const called = n.step === me.role;
+  const called = n.step === me.role && !n.decoy; // a decoy call (dead role, hidden on death) can never be used
   const done = !!n.done[me.role];
   const base = { kind: me.role, called, done };
   switch (me.role) {

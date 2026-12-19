@@ -89,17 +89,25 @@ function nextStep(room) {
     n.idx++;
     if (n.idx >= n.order.length) return beginDawn(room);
     const step = n.order[n.idx];
-    if (!stepActive(room, step)) continue;
-    if (step === 'werewolf' && n.wolvesBlocked) {
+    const blocked = step === 'werewolf' && n.wolvesBlocked;
+    if (blocked) {
       n.wolfLocked = true;
       gmLog(room, 'The werewolves ate the Diseased last night, so they cannot hunt tonight.');
-      continue;
     }
+    // A role in the game that cannot act (dead, banished, ability used up, hunt blocked) is still called while
+    // roles are hidden on death: if it were skipped, everyone would learn that player is gone. The call is a decoy that
+    // lasts a random 2-5 seconds and cannot be used.
+    const decoy = !room.settings.revealRoles && room.players.some((p) => p.role === step) && (blocked || !stepActive(room, step));
+    if (!decoy && (blocked || !stepActive(room, step))) continue;
     n.step = step;
+    n.decoy = decoy;
     room.phaseStart = now();
-    room.endsAt = now() + room.settings.nightTime * 1000 + (n.intro ? n.introMs : 0);
+    const ms = decoy ? 2000 + Math.floor(Math.random() * 3001) : room.settings.nightTime * 1000;
+    room.endsAt = now() + ms + (n.intro ? n.introMs : 0);
     n.intro = false;
-    gmLog(room, `${ROLES[step].emoji} Calling the ${roleName(step)} (${names(holders(room, step))}).`);
+    gmLog(room, decoy
+      ? `${ROLES[step].emoji} Calling the ${roleName(step)} for show: nobody can act (dead or unable), but roles are hidden on death. Moving on in ${Math.round(ms / 1000)}s.`
+      : `${ROLES[step].emoji} Calling the ${roleName(step)} (${names(holders(room, step))}).`);
     return undefined;
   }
 }
@@ -109,6 +117,7 @@ function nextStep(room) {
 function beginDawn(room) {
   const n = room.night;
   n.step = null;
+  n.decoy = false;
   n.ending = true;
   room.phaseStart = now();
   room.endsAt = notBeforeSplashEnds(room, now() + delayMs(room, 'nightDelay') + (n.intro ? n.introMs : 0));
@@ -128,7 +137,7 @@ function finishStep(room, step) {
 function endStep(room) {
   const n = room.night;
   const step = n.step;
-  if (step && !n.done[step]) {
+  if (step && !n.done[step] && !n.decoy) {
     if (step === 'werewolf' && !n.wolfLocked) {
       n.wolfLocked = true;
       n.wolfTarget = null;
