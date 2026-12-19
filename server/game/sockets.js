@@ -34,7 +34,7 @@ function attach(ioServer) {
         if (room.started && room.phase !== 'ENDED') {
           if (room.pending) {
             if (t >= room.pending.endsAt) { hunterTimeout(room); broadcast(room); }
-          } else if (room.endsAt && t >= room.endsAt) { advance(room); broadcast(room); }
+          } else if ((room.endsAt && t >= room.endsAt) || (room.phase === 'NIGHT' && room.night && room.night.decoy && t >= room.night.decoyEndsAt)) { advance(room); broadcast(room); }
         }
         if (t - room.lastActive > 30 * 60 * 1000 && room.players.every((p) => !p.connected)) deleteRoom(room);
       } catch (e) { console.error(e); }

@@ -383,8 +383,9 @@ t('Hidden role on death: a dead role is still called at night, for 2-5s, and nob
     seen.push(step(room));
     if (step(room) === 'seer') {
       assert.strictEqual(room.night.decoy, true, 'the dead Seer is called as a decoy');
-      const ms = room.endsAt - Date.now() - (room.night.intro ? 0 : 0);
-      assert.ok(ms >= 1500 && ms <= 5000 + HIDDEN_MS + 1000, 'a short random wait (2-5s)');
+      const ms = room.night.decoyEndsAt - Date.now();
+      assert.ok(ms >= 1500 && ms <= 5000 + HIDDEN_MS + 1000, 'a short random wait (2-5s) on its own decoy timer');
+      assert.ok(room.endsAt - Date.now() > room.settings.nightTime * 1000 - 1500, 'the visible countdown is still the normal night time per role call');
       throws(() => act(room, 'seerCheck', seer, { target: V(room, 0).num }), /./);
     }
     if (step(room) === 'werewolf') act(room, 'wolfVote', P(room, 'werewolf'), { target: V(room, 0).num });

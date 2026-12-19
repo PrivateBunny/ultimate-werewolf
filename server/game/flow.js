@@ -102,8 +102,12 @@ function nextStep(room) {
     n.step = step;
     n.decoy = decoy;
     room.phaseStart = now();
-    const ms = decoy ? 2000 + Math.floor(Math.random() * 3001) : room.settings.nightTime * 1000;
-    room.endsAt = now() + ms + (n.intro ? n.introMs : 0);
+    // The countdown everyone sees is always the normal "night time per role call"; a decoy call just ends early
+    // on its own separate timer (decoyEndsAt), as if that role had acted quickly.
+    const ms = decoy ? 2000 + Math.floor(Math.random() * 3001) : 0;
+    const lead = n.intro ? n.introMs : 0;
+    room.endsAt = now() + room.settings.nightTime * 1000 + lead;
+    n.decoyEndsAt = decoy ? now() + ms + lead : null;
     n.intro = false;
     gmLog(room, decoy
       ? `${ROLES[step].emoji} Calling the ${roleName(step)} for show: nobody can act (dead or unable), but roles are hidden on death. Moving on in ${Math.round(ms / 1000)}s.`
@@ -118,6 +122,7 @@ function beginDawn(room) {
   const n = room.night;
   n.step = null;
   n.decoy = false;
+  n.decoyEndsAt = null;
   n.ending = true;
   room.phaseStart = now();
   room.endsAt = notBeforeSplashEnds(room, now() + delayMs(room, 'nightDelay') + (n.intro ? n.introMs : 0));
