@@ -70,7 +70,7 @@ export default function SettingsForm({ value, onChange, minPlayers = 4, intro })
       <section className="card">
         <h2>Game balancing</h2>
         <Switch title="Anonymous vote" hint="The voting result lists voters as Player 1, Player 2… instead of their names." checked={value.anonymousVote} onChange={(v) => set({ anonymousVote: v })} />
-        <Switch title="Reveal roles on death" hint="Show a player’s role when they are killed or banished." checked={value.revealRoles} onChange={(v) => set({ revealRoles: v })} />
+        <Switch title="Hidden roles on death" hint="A player’s role stays secret when they are killed or banished." checked={!value.revealRoles} onChange={(v) => set({ revealRoles: !v })} />
       </section>
     </>
   );

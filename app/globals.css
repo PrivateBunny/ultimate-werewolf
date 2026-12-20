@@ -351,3 +351,12 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .settings-summary h4 { margin: 0 0 6px; font-size: 1rem; color: var(--accent); }
 .settings-summary ul { margin: 0; padding-left: 20px; list-style: disc; }
 .settings-summary li { margin: 3px 0; }
+
+/* Seer's visions: wolf team = bold red, not a wolf = green (list entry and the player's name in the list) */
+.vision-wolf { color: #ff5a4d; font-weight: 800; }
+.vision-safe { color: #5fd98a; }
+.pname.seen-wolf { color: #ff5a4d; font-weight: 800; }
+.pname.seen-safe { color: #5fd98a; }
+/* the light Daytime theme needs darker shades to stay readable */
+.theme[data-phase='DAY'] .vision-wolf, .theme[data-phase='DAY'] .pname.seen-wolf { color: #c0281a; }
+.theme[data-phase='DAY'] .vision-safe, .theme[data-phase='DAY'] .pname.seen-safe { color: #17803e; font-weight: 700; }

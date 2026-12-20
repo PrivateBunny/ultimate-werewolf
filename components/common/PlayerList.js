@@ -39,6 +39,9 @@ export default function PlayerList({ state, act, isLobby }) {
   const players = state.players.filter((p) => !p.isGM);
   const alive = players.filter((p) => p.alive).length;
   const { muted, toggle } = useMutes();
+  // The Seer's findings colour the names in the list: red = wolf team, green = not (latest look at each player wins)
+  const seen = {};
+  (state.me.visions || []).forEach((v) => { if (v.kind === 'seer') seen[v.num] = v.isWolf; });
 
   const row = (p) => (
     <li key={p.num} className={p.alive ? '' : 'dead'}>
@@ -46,7 +49,7 @@ export default function PlayerList({ state, act, isLobby }) {
         <input type="checkbox" className="vote-check" checked={!!p.voted} readOnly tabIndex={-1} aria-label={p.voted ? 'Has voted' : 'Has not voted yet'} title={p.voted ? 'Has voted' : 'Has not voted yet'} />
       )}
       <span className="avatar">{p.name[0].toUpperCase()}</span>
-      <span className="pname">{p.name}{p.num === state.me.num ? ' (you)' : ''}{muted.includes(p.num) && <span title="You muted this player"> 🔇</span>}</span>
+      <span className={`pname${seen[p.num] === undefined ? '' : seen[p.num] ? ' seen-wolf' : ' seen-safe'}`} title={seen[p.num] === undefined ? undefined : seen[p.num] ? 'You saw: wolf team' : 'You saw: not a wolf'}>{p.name}{p.num === state.me.num ? ' (you)' : ''}{muted.includes(p.num) && <span title="You muted this player"> 🔇</span>}</span>
       {p.isGM && <span className="chip" title="Narrates and controls the game">🎙️ Game Moderator</span>}
       {p.isHost && !p.isGM && !(inGame && state.phase !== 'ENDED') && <span className="chip" title="Runs the room">👑 Host</span>}
       {inGame && !p.isGM && p.role && <span className="chip" title={ROLES[p.role].name}>{ROLES[p.role].emoji} {ROLES[p.role].name}</span>}

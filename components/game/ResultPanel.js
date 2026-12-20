@@ -23,12 +23,16 @@ export default function ResultPanel({ state }) {
           <b>{t.count}</b>
         </div>
       ))}
-      <h3 style={{ marginTop: 18 }}>Ballots</h3>
-      <ul className="ballots">
-        {r.ballots.map((b, i) => (
-          <li key={i}><b>{b.voter}</b> {b.target ? <>voted for <b>{b.target}</b></> : <span className="muted">chose No Vote</span>}</li>
-        ))}
-      </ul>
+      {!r.anonymous && (
+        <>
+          <h3 style={{ marginTop: 18 }}>Ballots</h3>
+          <ul className="ballots">
+            {r.ballots.map((b, i) => (
+              <li key={i}><b>{b.voter}</b> {b.target ? <>voted for <b>{b.target}</b></> : <span className="muted">chose No Vote</span>}</li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }

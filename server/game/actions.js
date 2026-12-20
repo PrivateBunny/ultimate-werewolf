@@ -96,7 +96,7 @@ const actions = {
     if (t.id === me.id) fail('Pick another player.');
     const isWolf = t.role === 'werewolf' || t.role === 'lycan'; // the Lycan looks like a wolf; the Sorcerer looks like a villager
     n.seerResult = { num: t.num, name: t.name, isWolf };
-    me.visions.push({ round: room.round, text: `${t.name} ${isWolf ? 'is on the wolf team' : 'is not on the wolf team'}.` });
+    me.visions.push({ round: room.round, kind: 'seer', num: t.num, isWolf, text: `${t.name} ${isWolf ? 'is on the wolf team' : 'is not on the wolf team'}.` });
     note(room, `The Seer looked at ${t.name} and saw ${isWolf ? 'a werewolf' : 'a villager'}.`);
     finishStep(room, 'seer');
   },

@@ -116,7 +116,7 @@ export default function Game({ state, now, act, onLeave, onBackHome, onEndSessio
             <section className="card">
               <h3>{role.emoji} Your visions</h3>
               <ul className="log">
-                {me.visions.map((v, i) => <li key={i}>Night {v.round}: {v.text}</li>)}
+                {me.visions.map((v, i) => <li key={i} className={v.kind === 'seer' ? (v.isWolf ? 'vision-wolf' : 'vision-safe') : undefined}>Night {v.round}: {v.text}</li>)}
               </ul>
             </section>
           )}

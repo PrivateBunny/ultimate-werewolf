@@ -400,6 +400,17 @@ t('Hidden role on death: a dead role is still called at night, for 2-5s, and nob
   assert.ok(!seen2.includes('seer'));
 });
 
+t('Seer visions carry the result (wolf / not) and the target, for the red / green colouring', () => {
+  const room = setup(['werewolf', 'seer', 'villager', 'villager', 'villager', 'villager']);
+  const seer = P(room, 'seer'); const wolf = P(room, 'werewolf');
+  while (room.night && room.night.step !== 'seer') advance(room);
+  if (!room.night) enterNight(room);
+  while (room.night.step && room.night.step !== 'seer') { if (room.night.step === 'werewolf') act(room, 'wolfVote', wolf, { target: V(room, 0).num }); else advance(room); }
+  act(room, 'seerCheck', seer, { target: wolf.num });
+  const v = seer.visions[seer.visions.length - 1];
+  assert.deepStrictEqual([v.kind, v.num, v.isWolf], ['seer', wolf.num, true]);
+});
+
 t('Title-card transition: the new phase\'s timer starts after the card hides it, and a phase never ends before its card finishes', () => {
   const room = setup(['werewolf', 'villager', 'villager', 'villager', 'villager']);
   enterNight(room);
