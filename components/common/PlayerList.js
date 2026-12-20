@@ -39,9 +39,9 @@ export default function PlayerList({ state, act, isLobby }) {
   const players = state.players.filter((p) => !p.isGM);
   const alive = players.filter((p) => p.alive).length;
   const { muted, toggle } = useMutes();
-  // The Seer's findings colour the names in the list: red = wolf team, green = not (latest look at each player wins)
+  // The Seer's look of the current round colours that name in the list: red = wolf team, green = not
   const seen = {};
-  (state.me.visions || []).forEach((v) => { if (v.kind === 'seer') seen[v.num] = v.isWolf; });
+  (state.me.visions || []).forEach((v) => { if (v.kind === 'seer' && v.round === state.round) seen[v.num] = v.isWolf; }); // only this round's look; the next night clears it (the visions log keeps all)
 
   const row = (p) => (
     <li key={p.num} className={p.alive ? '' : 'dead'}>

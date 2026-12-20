@@ -29,7 +29,7 @@ export default function NightPanel({ state, act }) {
       {!n.called && !n.done && <p className="muted">Asleep for now. {state.gmEnabled ? 'The Game Moderator will call you' : 'You will be called'} when it is your turn.</p>}
     </>
   );
-  const finished = (text) => <p className="announce">{text}</p>;
+  const finished = (text, tone) => <p className={`announce${tone ? ' ' + tone : ''}`}>{text}</p>;
 
   switch (n.kind) {
     case 'werewolf': {
@@ -122,7 +122,8 @@ export default function NightPanel({ state, act }) {
           {head}
           {n.done && n.result && finished(isSeer
             ? `${n.result.name} ${n.result.isWolf ? 'is on the wolf team 🐺' : 'is not on the wolf team.'}`
-            : `${n.result.name} ${n.result.isSeer ? 'is the Seer 🔮' : 'is not the Seer.'}`)}
+            : `${n.result.name} ${n.result.isSeer ? 'is the Seer 🔮' : 'is not the Seer.'}`,
+          isSeer ? (n.result.isWolf ? 'vision-wolf' : 'vision-safe') : undefined)}
           {n.called && !n.done && (
             <>
               <p className="muted">{isSeer ? 'Pick one player to learn whether they are on the wolf team.' : 'Pick one player to learn whether they are the Seer.'}</p>
