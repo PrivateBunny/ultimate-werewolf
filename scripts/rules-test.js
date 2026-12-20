@@ -411,6 +411,17 @@ t('Seer visions carry the result (wolf / not) and the target, for the red / gree
   assert.deepStrictEqual([v.kind, v.num, v.isWolf], ['seer', wolf.num, true]);
 });
 
+t('Chat is open during voting (for living players who are not away or silenced)', () => {
+  const room = setup(['werewolf', 'villager', 'villager', 'villager', 'villager']);
+  night(room);
+  while (room.phase !== 'VOTING') advance(room);
+  const p = room.players.find((x) => x.id !== room.gmId && x.alive);
+  actions.chat(room, p, { text: 'I think it was Bob' });
+  assert.ok(room.chat.some((m) => m.text === 'I think it was Bob' && m.channel === 'public'), 'living players can talk while voting');
+  room.muted = p.num; p.lastChat = 0;
+  throws(() => actions.chat(room, p, { text: 'more' }), /silenced/);
+});
+
 t('Title-card transition: the new phase\'s timer starts after the card hides it, and a phase never ends before its card finishes', () => {
   const room = setup(['werewolf', 'villager', 'villager', 'villager', 'villager']);
   enterNight(room);

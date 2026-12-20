@@ -183,8 +183,7 @@ const actions = {
     else if (room.phase === 'NIGHT') {
       if (me.role === 'werewolf') channel = 'wolves';
       else fail('Everyone is asleep.');
-    } else if (room.phase === 'VOTING') fail('Chat is closed while voting.');
-    else {
+    } else { // day, discussion and voting: the village can talk (away or silenced players still cannot)
       if (room.exiled === me.num) fail('You are away from the village today.');
       if (room.muted === me.num) fail('You have been silenced for the day.');
       channel = 'public';

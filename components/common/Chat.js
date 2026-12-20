@@ -12,7 +12,6 @@ export function chatChannel(state) {
       ? { can: true, label: 'Pack chat', hint: 'Whisper to your pack' }
       : { can: false, label: 'Village chat', hint: 'Everyone is asleep' };
   }
-  if (phase === 'VOTING') return { can: false, label: 'Village chat', hint: 'Chat is closed while voting' };
   if (me.exiled) return { can: false, label: 'Village chat', hint: 'You are away from the village today' };
   if (me.muted) return { can: false, label: 'Village chat', hint: 'You have been silenced for the day' };
   return { can: true, label: 'Village chat', hint: 'Say something to the village' };
