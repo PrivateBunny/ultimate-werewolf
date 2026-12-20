@@ -21,6 +21,8 @@ export default function Game({ state, now, act, onLeave, onBackHome, onEndSessio
   const total = Math.max(1, (state.endsAt || 0) - state.phaseStart);
   const left = state.endsAt ? Math.max(0, state.endsAt - now) : 0;
   const secs = Math.ceil(left / 1000);
+  // At night only the moderator and the player whose role is being called see the countdown.
+  const showTimer = !!state.endsAt && !(phase === 'NIGHT' && !me.isGM && !(state.night && state.night.called));
 
   let panel;
   if (phase === 'NIGHT') {
@@ -89,11 +91,14 @@ export default function Game({ state, now, act, onLeave, onBackHome, onEndSessio
             <h1 className="phase-title">{P.label}</h1>
             {phase !== 'ENDED' && <span className="muted small">Round {state.round}</span>}
           </div>
-          {state.endsAt && <div className="clock" aria-label={`${secs} seconds left`}>{secs}</div>}
+          {showTimer && <div className="clock" aria-label={`${secs} seconds left`}>{secs}</div>}
         </div>
-        {state.endsAt && <div className="meter"><i style={{ width: `${Math.min(100, (left / total) * 100)}%` }} /></div>}
+        {showTimer && <div className="meter"><i style={{ width: `${Math.min(100, (left / total) * 100)}%` }} /></div>}
       </div>
 
+      {phase === 'NIGHT' && state.othersCalling && (
+        <div className="callbar" role="status">Others player using the skill.</div>
+      )}
       {phase === 'NIGHT' && state.callStep && ROLES[state.callStep] && (
         <div className="callbar" role="status">
           <span aria-hidden="true">{ROLES[state.callStep].emoji}</span> <b>{ROLES[state.callStep].name}</b> is using the skill.

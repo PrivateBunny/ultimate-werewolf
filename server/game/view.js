@@ -139,7 +139,10 @@ function view(room, me) {
     settings: room.settings,
     phase: room.phase, round: room.round, phaseStart: room.phaseStart, endsAt: room.endsAt,
     winner: room.winner, tannerWon: room.tannerWon,
-    callStep: room.phase === 'NIGHT' && room.night ? room.night.step : null, // the role being called right now (everyone hears the narrator)
+    // The role being called right now: only the moderator and the player being called get its name; everyone else just
+    // learns that somebody else is acting (othersCalling), so no role is given away.
+    callStep: room.phase === 'NIGHT' && room.night && room.night.step && (gm || (me.alive && !room.night.decoy && room.night.step === me.role)) ? room.night.step : null,
+    othersCalling: room.phase === 'NIGHT' && !!(room.night && room.night.step) && !(gm || (me.alive && !room.night.decoy && room.night.step === me.role)),
     me: {
       num: me.num, name: me.name, role: myRole, alive: gm ? true : me.alive, isGM: gm, isHost: me.id === room.hostId,
       visions: me.visions, soulmate: mate ? mate.name : null,
