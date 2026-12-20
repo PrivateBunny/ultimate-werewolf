@@ -1,7 +1,7 @@
 // Builds the per-player state sent to each client (players only receive what they may know).
 // The Game Moderator receives every role, the secret night log and a status board.
 const { ROLES } = require('../../shared/roles');
-const { ctx, codes, now, byId, byNum, alivePlayers, playing, inLobby } = require('./store');
+const { ctx, codes, now, byId, byNum, alivePlayers, playing, inLobby, chatLocked } = require('./store');
 const { voters } = require('./flow');
 
 const nameOf = (room, num) => { const p = byNum(room, num); return p ? p.name : null; };
@@ -141,6 +141,7 @@ function view(room, me) {
     winner: room.winner, tannerWon: room.tannerWon,
     // The role being called right now: only the moderator and the player being called get its name; everyone else just
     // learns that somebody else is acting (othersCalling), so no role is given away.
+    chatLocked: chatLocked(room),
     callStep: room.phase === 'NIGHT' && room.night && room.night.step && (gm || (me.alive && !room.night.decoy && room.night.step === me.role)) ? room.night.step : null,
     othersCalling: room.phase === 'NIGHT' && !!(room.night && room.night.step) && !(gm || (me.alive && !room.night.decoy && room.night.step === me.role)),
     me: {

@@ -216,6 +216,7 @@ t('Spellcaster silences (still votes); Old Hag removes a player from chat, votin
   act(room, 'oldHagPox', hag, { target: seer.num });
   dawn(room);
   assert.strictEqual(room.phase, 'DAY');
+  advance(room); // (chat is locked during the Daytime hold; talk happens in the discussion)
   throws(() => act(room, 'chat', v, { text: 'hi' }), /silenced/);
   throws(() => act(room, 'chat', seer, { text: 'hi' }), /away/);
   act(room, 'chat', sc, { text: 'hello' });
@@ -420,6 +421,25 @@ t('Chat is open during voting (for living players who are not away or silenced)'
   assert.ok(room.chat.some((m) => m.text === 'I think it was Bob' && m.channel === 'public'), 'living players can talk while voting');
   room.muted = p.num; p.lastChat = 0;
   throws(() => actions.chat(room, p, { text: 'more' }), /silenced/);
+});
+
+t('Chat is locked for everyone (moderator too) while a phase is ending', () => {
+  const room = setup(['werewolf', 'villager', 'villager', 'villager', 'villager']);
+  const p = room.players.find((x) => x.id !== room.gmId && x.alive);
+  const gm = room.players.find((x) => x.id === room.gmId);
+  const tryChat = (who) => { who.lastChat = 0; actions.chat(room, who, { text: 'hi' }); };
+  const locked = () => { throws(() => tryChat(p), /locked/); if (gm) throws(() => tryChat(gm), /locked/); };
+  enterNight(room);
+  while (!room.night.ending) { if (room.night.step === 'werewolf') act(room, 'wolfVote', P(room, 'werewolf'), { target: V(room, 0).num }); else advance(room); }
+  locked(); // night wrap-up
+  advance(room);
+  assert.strictEqual(room.phase, 'DAY'); locked(); // daytime hold
+  while (room.phase !== 'VOTING') advance(room);
+  tryChat(p); // voting itself is open
+  room.players.filter((x) => x.id !== room.gmId && x.alive).forEach((x) => actions.castVote(room, x, { target: 0 }));
+  assert.ok(room.voteEnding); locked(); // vote closing
+  advance(room);
+  assert.strictEqual(room.phase, 'RESULT'); locked(); // result screen
 });
 
 t('Title-card transition: the new phase\'s timer starts after the card hides it, and a phase never ends before its card finishes', () => {

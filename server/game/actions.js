@@ -1,6 +1,6 @@
 // Player actions (night abilities, voting, hunter shot, chat) and moderator controls, keyed by socket event.
 const { AFTER_HUNTER_MS } = require('./constants');
-const { fail, now, uid, byNum, aliveByNum, log, gmLog } = require('./store');
+const { fail, now, uid, byNum, aliveByNum, log, gmLog, chatLocked } = require('./store');
 const { finishStep, resolveVoting, closeVoting, killPlayers, finishDeaths, hunterTimeout, advance, voters } = require('./flow');
 
 const isGM = (room, me) => me.id === room.gmId;
@@ -175,6 +175,7 @@ const actions = {
   chat(room, me, { text }) {
     text = String(text || '').trim().slice(0, 200);
     if (!text) return;
+    if (chatLocked(room)) fail('Chat is locked while the phase ends.');
     if (now() - me.lastChat < 400) return;
     let channel;
     if (isGM(room, me)) channel = 'gm'; // narrator messages reach everyone, at any time

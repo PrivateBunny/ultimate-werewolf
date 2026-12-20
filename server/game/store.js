@@ -86,6 +86,13 @@ function setPhase(room, phase, ms) {
 
 // A phase should not end before its own title-card transition has finished playing, or the next phase
 // would start while the card for this one is still on screen. Used for early endings (everyone acted / voted).
+// Chat is locked for everyone (moderator included) while a phase is ending: the Daytime hold, the Nighttime wrap-up,
+// the Voting count-down after the last ballot and the Voting result screen. Nobody can slip a message in as the next
+// state begins.
+const chatLocked = (room) => room.phase === 'DAY' || room.phase === 'RESULT'
+  || (room.phase === 'NIGHT' && !!(room.night && room.night.ending))
+  || (room.phase === 'VOTING' && !!room.voteEnding);
+
 const notBeforeSplashEnds = (room, at) => Math.max(at, (room.splashAt || 0) + TOTAL_MS);
 
 function deleteRoom(room) {
@@ -117,5 +124,5 @@ function parkPlayer(room, p, message) {
 module.exports = {
   rooms, codes, ctx, UserError, fail, now, uid, clamp, cleanName, genCode, shuffle,
   byId, byNum, aliveByNum, alivePlayers, playing, log, gmLog, addPlayer, freshRoleState, setPhase, deleteRoom,
-  inLobby, lobbyMembers, parkPlayer, isHost, capacity, notBeforeSplashEnds,
+  inLobby, lobbyMembers, parkPlayer, isHost, capacity, notBeforeSplashEnds, chatLocked,
 };
